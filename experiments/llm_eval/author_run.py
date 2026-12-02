@@ -57,11 +57,14 @@ directory holds each game's rules file.
 Establishes: `<run_dir>/run.json` (the provenance, written before the first
 call) and `<run_dir>/attempts.jsonl` (one `AttemptRecord` per attempt,
 appended as each ends); every attempt's `outcome` is one of
-`AttemptOutcome`.
+`AttemptOutcome`; neither file spells a folder of the machine the run was
+made on, each reading as its `Place` name. Held by a single owner:
+`RunRecord` is the one writer of both files.
 Illegal after: showing a model a held-out game's corpus file or twin;
 counting a round's refusals from anywhere but its recorded check; a model
 call the budget was not checked before; a request in an attempt after its
-declined reply, or in a run after its `decline_limit`-th declined attempt.
+declined reply, or in a run after its `decline_limit`-th declined attempt;
+writing `run.json` or `attempts.jsonl` anywhere but through `RunRecord`.
 """
 
 from __future__ import annotations
@@ -81,7 +84,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Final, assert_never
+from typing import Any, Final, Self, assert_never
 
 import yaml
 
@@ -690,11 +693,11 @@ def provenance(
 ) -> dict[str, Any]:
     return {
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "config_path": str(config_path),
+        "config_path": str(config_path.resolve()),
         "config": config,
         "git_head": _git(repo_root(), "rev-parse", "HEAD"),
         "git_dirty": _git(repo_root(), "status", "--porcelain").splitlines(),
-        "tree": str(root),
+        "tree": str(root.resolve()),
         "python": platform.python_version(),
         "checker": {
             "argv": checker.command(),
@@ -717,7 +720,7 @@ def provenance(
                 "name": g.name,
                 "variant": g.variant,
                 "source_url": g.source_url,
-                "rules_file": str(g.rules_file),
+                "rules_file": str(g.rules_file.resolve()),
                 "rules_sha256": _sha256(g.rules_file.read_text(encoding="utf-8")),
                 "withheld": [p.as_posix() for p in withheld_paths(g.slug)]
                 if g.held_out is HeldOutSet.CORPUS
@@ -727,6 +730,93 @@ def provenance(
         ],
         "models": {m: config["models"][m] for m in models},
     }
+
+
+# --- the record ------------------------------------------------------------
+
+
+class Place(Enum):
+    """A folder of the machine a run is made on; the value is the name a
+    record gives it."""
+
+    REPO = "<repo>"
+    TREE = "<tree>"
+    RULES = "<rules-dir>"
+    TMP = "<tmp>"
+    HOME = "~"
+
+
+def place_folder(place: Place, root: Path, rules_dir: Path) -> Path:
+    """The folder `place` names for a run reading `root` and `rules_dir`."""
+    match place:
+        case Place.REPO:
+            return repo_root()
+        case Place.TREE:
+            return root
+        case Place.RULES:
+            return rules_dir
+        case Place.TMP:
+            return Path(tempfile.gettempdir())
+        case Place.HOME:
+            return Path.home()
+        case _:
+            assert_never(place)
+
+
+def local_folders(root: Path, rules_dir: Path) -> dict[Place, Path]:
+    """Every place's folder, in the order two places on one folder are
+    named: the first place wins."""
+    return {place: place_folder(place, root, rules_dir) for place in Place}
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    """A run's record files and the one writer of both. Every string it
+    writes, key or value, has each local folder's absolute spelling replaced
+    by its `Place` name, so a record can be published as written. A path the
+    rig records is recorded absolute (`provenance`), so it is named."""
+
+    run_dir: Path
+    #: (a folder as spelled, its place), the longest spelling first, so a
+    #: folder inside another keeps its own name.
+    names: tuple[tuple[str, Place], ...]
+
+    @classmethod
+    def of(cls, run_dir: Path, folders: Mapping[Place, Path]) -> Self:
+        named: dict[str, Place] = {}
+        for place, folder in folders.items():
+            # Only an absolute spelling is named: a relative one (`rules`)
+            # is a word a reply may hold. The filesystem root is a prefix of
+            # every path: naming it would rewrite every absolute path.
+            for spelled in (folder.absolute(), folder.resolve()):
+                if len(spelled.parts) > 1:
+                    named.setdefault(str(spelled), place)
+        ordered = sorted(named.items(), key=lambda item: len(item[0]), reverse=True)
+        return cls(run_dir, tuple(ordered))
+
+    def named(self, value: Any) -> Any:
+        """`value` with every local folder in its strings named."""
+        if isinstance(value, str):
+            for spelled, place in self.names:
+                value = value.replace(spelled, place.value)
+            return value
+        if isinstance(value, Mapping):
+            return {self.named(k): self.named(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [self.named(v) for v in value]
+        return value
+
+    def write_provenance(self, payload: Mapping[str, Any]) -> None:
+        """Write `run.json`; the attempts file exists from the first write."""
+        (self.run_dir / "run.json").write_text(
+            json.dumps(self.named(payload), indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        (self.run_dir / "attempts.jsonl").touch()
+
+    def append(self, attempt: Mapping[str, Any]) -> None:
+        """Append one attempt's line to `attempts.jsonl`."""
+        with (self.run_dir / "attempts.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(self.named(attempt), ensure_ascii=False) + "\n")
 
 
 # --- the command -----------------------------------------------------------
@@ -855,13 +945,13 @@ def run(
         return None
     results_dir.mkdir(parents=True, exist_ok=True)
     run_dir = layout.new_run_dir(results_dir)
-    record_path = run_dir / "run.json"
+    record_file = RunRecord.of(run_dir, local_folders(root, rules_dir))
     payload = provenance(
         config, config_path, specs, references, task, checker, facts, models, root, checker_root
     )
     payload["planned_attempts"] = len(specs) * len(models) * attempts
     payload["reference_facts"] = {str(p.relative_to(root)): r.as_dict() for p, r in cache.taken.items()}
-    record_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    record_file.write_provenance(payload)
     bench = Bench(
         config=config,
         task=task,
@@ -877,35 +967,33 @@ def run(
     )
     stopped: str | None = None
     declined = 0
-    with (run_dir / "attempts.jsonl").open("w", encoding="utf-8") as handle:
-        for spec in specs:
-            for model_ref in models:
-                for attempt in range(attempts):
-                    record = run_attempt(bench, spec, model_ref, attempt)
-                    handle.write(json.dumps(record.as_dict(), ensure_ascii=False) + "\n")
-                    handle.flush()
-                    print(
-                        f"[{spec.slug} {model_ref} #{attempt}] {record.outcome.value} "
-                        f"{record.summary()} real game: {record.real_game.get('verdict')}",
-                        file=out,
-                    )
-                    if stops_run(record.outcome):
-                        stopped = f"{record.outcome.value}: {record.detail}"
-                        break
-                    if record.outcome is AttemptOutcome.DECLINED:
-                        declined += 1
-                        if declined >= decline_limit:
-                            stopped = (
-                                f"declined: {declined} attempt(s) ended declined, the "
-                                f"config's decline_limit; the last: {record.detail}"
-                            )
-                            break
-                if stopped:
+    for spec in specs:
+        for model_ref in models:
+            for attempt in range(attempts):
+                record = run_attempt(bench, spec, model_ref, attempt)
+                record_file.append(record.as_dict())
+                print(
+                    f"[{spec.slug} {model_ref} #{attempt}] {record.outcome.value} "
+                    f"{record.summary()} real game: {record.real_game.get('verdict')}",
+                    file=out,
+                )
+                if stops_run(record.outcome):
+                    stopped = f"{record.outcome.value}: {record.detail}"
                     break
+                if record.outcome is AttemptOutcome.DECLINED:
+                    declined += 1
+                    if declined >= decline_limit:
+                        stopped = (
+                            f"declined: {declined} attempt(s) ended declined, the "
+                            f"config's decline_limit; the last: {record.detail}"
+                        )
+                        break
             if stopped:
                 break
+        if stopped:
+            break
     payload["stopped"] = stopped
-    record_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    record_file.write_provenance(payload)
     if stopped:
         print(f"RUN STOPPED: {stopped}", file=out)
     return run_dir
