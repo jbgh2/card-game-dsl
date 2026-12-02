@@ -508,7 +508,10 @@ is the real game. Its design, definitions and
 the first run's games and models are
 [`PREREGISTRATION_AUTHORING.md`](PREREGISTRATION_AUTHORING.md); its config is
 `config_authoring.yaml`, its output tree `results_authoring/`. It shares the
-providers, the budget and the spend log with the playing rigs.
+providers, the budget and the spend log with the playing rigs. A run's
+record names the folders of the machine it was made on (`<repo>`,
+`<rules-dir>`, `~`; `author_run.Place`) and never spells them, so it can be
+committed as written.
 
 ```bash
 # Each game's rules text, saved by the operator from its source URL into one
