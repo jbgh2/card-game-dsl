@@ -6,15 +6,17 @@ provider and a stand-in checker that prints a path under every `Place`.
 Completeness ledger (decisions.md "Closed-domain completeness")
 ---------------------------------------------------------------
 property:        neither record file of a run (`run.json`, `attempts.jsonl`)
-                 holds the spelling of a folder `local_folders` lists, as
-                 given or resolved; each reads as its `Place` name instead,
-                 the longest folder first, so a folder inside another keeps
-                 its own name.
+                 holds the absolute spelling of a folder `local_folders`
+                 lists, as given or resolved; each reads as its `Place` name
+                 instead, the longest folder first, so a folder inside
+                 another keeps its own name. A path `provenance` records is
+                 absolute, so a folder given relative to the working folder
+                 is named too, and its relative spelling renames nothing.
 domain:          `Place`, enumerated from the enum, crossed with the two
                  record files; the folder spellings a serializer could miss
                  (a quote, a backslash, a non-ASCII letter); a folder behind
-                 a link; two places on one folder; a folder that is the
-                 filesystem root.
+                 a link; a folder given relative to the working folder; two
+                 places on one folder; a folder that is the filesystem root.
 held by:         a single owner, `RunRecord`, the one writer of both files,
                  and a type: `place_folder` matches `Place` exhaustively
                  under `assert_never`. These pins witness the owner.
@@ -24,10 +26,11 @@ does not prove:  that a record holds no absolute path. A folder outside every
                  for byte: a reply that spells a place's folder is recorded
                  with the name.
 red under:       `RunRecord.named` returning a string unchanged reddens
-                 every cell of the grid. The two pins born green: dropping
-                 the root guard in `RunRecord.of` reddens the root pin, and
+                 every cell of the grid. The three pins born green: dropping
+                 the root guard in `RunRecord.of` reddens the root pin,
                  dropping the `touch` in `write_provenance` reddens the
-                 attempts-file pin.
+                 attempts-file pin, and naming a folder's spelling as given
+                 in `RunRecord.of` reddens the prose pin.
 """
 
 from __future__ import annotations
@@ -108,6 +111,35 @@ def test_the_provenance_fields_read_as_place_names(
     assert meta["tree"] == Place.TREE.value
     assert meta["checker"]["imports_cardlang_from"] == Place.REPO.value
     assert [g["rules_file"] for g in meta["games"]] == [f"{Place.RULES.value}/highcard.txt"]
+
+
+def test_a_relative_rules_folder_is_named_like_an_absolute_one(
+    tmp_path: Path, tree: Path, rules: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    monkeypatch.chdir(rules.parent)
+    cfg = config(tmp_path)
+    run_dir = run(
+        cfg,
+        Path("config.yaml"),
+        Path(rules.name),
+        registry={"fake": FakeProvider(replies=[block(HIGH_CARD)])},
+        facts=FactsRunner(repo_root=ROOT, playouts=int(cfg["facts"]["playouts"])),
+        tree=tree,
+        out=io.StringIO(),
+    )
+    assert run_dir is not None
+    meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    assert [g["rules_file"] for g in meta["games"]] == [f"{Place.RULES.value}/highcard.txt"]
+    assert meta["config_path"] != "config.yaml" and meta["config_path"].endswith("/config.yaml")
+
+
+def test_a_relative_spelling_never_renames_prose(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    record = RunRecord.of(tmp_path / "run", {Place.RULES: Path("rules")})
+    record.run_dir.mkdir()
+    value = ["the rules of the game, read from rules/a.txt", str(tmp_path / "rules" / "a.txt")]
+    expected = ["the rules of the game, read from rules/a.txt", f"{Place.RULES.value}/a.txt"]
+    assert written(record, value) == (expected, expected)
 
 
 def written(record: RunRecord, value: Any) -> tuple[Any, Any]:

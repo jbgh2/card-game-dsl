@@ -693,11 +693,11 @@ def provenance(
 ) -> dict[str, Any]:
     return {
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "config_path": str(config_path),
+        "config_path": str(config_path.resolve()),
         "config": config,
         "git_head": _git(repo_root(), "rev-parse", "HEAD"),
         "git_dirty": _git(repo_root(), "status", "--porcelain").splitlines(),
-        "tree": str(root),
+        "tree": str(root.resolve()),
         "python": platform.python_version(),
         "checker": {
             "argv": checker.command(),
@@ -720,7 +720,7 @@ def provenance(
                 "name": g.name,
                 "variant": g.variant,
                 "source_url": g.source_url,
-                "rules_file": str(g.rules_file),
+                "rules_file": str(g.rules_file.resolve()),
                 "rules_sha256": _sha256(g.rules_file.read_text(encoding="utf-8")),
                 "withheld": [p.as_posix() for p in withheld_paths(g.slug)]
                 if g.held_out is HeldOutSet.CORPUS
@@ -772,8 +772,9 @@ def local_folders(root: Path, rules_dir: Path) -> dict[Place, Path]:
 @dataclass(frozen=True)
 class RunRecord:
     """A run's record files and the one writer of both. Every string it
-    writes, key or value, has each local folder replaced by its `Place`
-    name, so a record can be published as written."""
+    writes, key or value, has each local folder's absolute spelling replaced
+    by its `Place` name, so a record can be published as written. A path the
+    rig records is recorded absolute (`provenance`), so it is named."""
 
     run_dir: Path
     #: (a folder as spelled, its place), the longest spelling first, so a
@@ -784,9 +785,10 @@ class RunRecord:
     def of(cls, run_dir: Path, folders: Mapping[Place, Path]) -> Self:
         named: dict[str, Place] = {}
         for place, folder in folders.items():
-            for spelled in (folder, folder.resolve()):
-                # The filesystem root is a prefix of every path: naming it
-                # would rewrite every absolute path in the record.
+            # Only an absolute spelling is named: a relative one (`rules`)
+            # is a word a reply may hold. The filesystem root is a prefix of
+            # every path: naming it would rewrite every absolute path.
+            for spelled in (folder.absolute(), folder.resolve()):
                 if len(spelled.parts) > 1:
                     named.setdefault(str(spelled), place)
         ordered = sorted(named.items(), key=lambda item: len(item[0]), reverse=True)
