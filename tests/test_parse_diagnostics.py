@@ -1015,6 +1015,20 @@ def _clause_text(key: tuple[str, str | None], clauses: list[str]) -> str:
     return _CLAUSE_GAME.format(body=f"{before}{head} {' '.join(clauses)}{after}")
 
 
+def test_the_construct_axis_is_the_grammars_own() -> None:
+    """Anti-vacuity on the recount, and the pin that a production of this
+    shape cannot exist with no sentence: the renderer derives its forms from
+    the same compiled rules, and the two must name the same productions.
+
+    red under: in `parse._clause_forms`, raise the threshold of introducers
+    from two to three -- the trick, climbing and `turns` forms stay, the
+    expression forms vanish, and the equality below names them.
+    """
+    axis = _clause_productions()
+    assert {("round_stmt", "round_stmt"), ("climb_stmt", "climb_stmt"), ("turns_stmt", None)} <= axis
+    assert set(parse._clause_forms()) == axis
+
+
 def test_every_construct_on_the_axis_has_a_witness() -> None:
     """A production the grammar gains with clauses in a fixed sequence
     arrives as a failure here, not as an unwitnessed row."""
@@ -1102,24 +1116,8 @@ def _measure(key: _Key, mutated: list[str]) -> tuple[str, str]:
     return PARSES, ""
 
 
-#: Whether the sequence sentence is told yet. The cells that earn it are
-#: marked red until it is.
-_SENTENCE_TOLD = False
-
 _CLAUSE_CELLS = [
-    pytest.param(
-        key,
-        mutation,
-        k,
-        mutated,
-        expected,
-        id=cell_id,
-        marks=(
-            [pytest.mark.xfail(strict=True, raises=AssertionError, reason="the sequence sentence is not told yet")]
-            if expected == SENTENCE and not _SENTENCE_TOLD
-            else []
-        ),
-    )
+    pytest.param(key, mutation, k, mutated, expected, id=cell_id)
     for key, cell_id, mutation, k, mutated, expected in _clause_cells()
 ]
 
@@ -1231,20 +1229,7 @@ def _misuse_outcome(source: str, start: str = "start") -> tuple[str, str]:
     return "parses", ""
 
 
-@pytest.mark.parametrize(
-    "misuse",
-    [
-        pytest.param(
-            misuse,
-            marks=(
-                [pytest.mark.xfail(strict=True, raises=AssertionError, reason="the sequence sentence is not told yet")]
-                if _CLAUSE_MISUSES[misuse][1] == "clause-out-of-place" and not _SENTENCE_TOLD
-                else []
-            ),
-        )
-        for misuse in sorted(_CLAUSE_MISUSES)
-    ],
-)
+@pytest.mark.parametrize("misuse", sorted(_CLAUSE_MISUSES))
 def test_a_misuse_around_a_clause_sequence_is_told_its_own_fix(misuse: str) -> None:
     body, code, fragment = _CLAUSE_MISUSES[misuse]
     told, message = _misuse_outcome(_CLAUSE_GAME.format(body=body))
@@ -1262,7 +1247,6 @@ def test_a_construct_at_end_of_file_is_told_the_block_it_is_in() -> None:
     ), message
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the sequence sentence is not told yet")
 def test_a_clause_out_of_place_in_an_unclosed_block_is_told_both() -> None:
     """The open block names a site and the sequence names the clause due:
     each is true and neither answers the other, so both stand, the block
@@ -1281,7 +1265,6 @@ def test_a_clause_out_of_place_in_an_unclosed_block_is_told_both() -> None:
     ), message
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the sequence sentence is not told yet")
 def test_a_library_is_told_the_sequence_as_a_game_is() -> None:
     """The library entry point: a family library's `turns` with its `until`
     written before its `over`, as Stud's betting street would be."""

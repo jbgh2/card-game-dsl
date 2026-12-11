@@ -1,0 +1,1 @@
+syntax_clause_left_out.cardlang:21:11: error: syntax error: unexpected `winner`; `round` is written `round ... from ... over ... source ... into ... winner ... [trump ...] [early ...]` (a clause in `[ ]` may be left out), so `source ...` comes before `winner`
