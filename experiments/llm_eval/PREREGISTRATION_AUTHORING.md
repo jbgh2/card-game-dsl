@@ -100,21 +100,25 @@ price, a five-minute write at 1.25; every round records the one-hour part
 of its writes, priced at its rate, and the spend ceiling counts it. The
 hard bound below is recomputed with every write at the one-hour rate.
 
-**Amended 2026-12-10, after the first run and before the second.** The
-first run's real-game check compared `choices`, the count of decisions
-offering two or more candidates, where the check below compares
-`choice_bits`. A count of decisions grows when one choice is asked as
-several, so a faithful file that asks "which rank" and then "which player"
-where the corpus file offers the pair diverges on it (issue #1147). The
-first run's results stand as recorded, on `choices`, under its calibration
-of 2026-11-11 (each corpus file against itself, smallest p-value 0.34). The
-run's corpus-game drafts that played, compared again on 2026-12-10 with the
-seeds the run used, keep their verdicts: `hearts-frontier-0` and `-1` agree
-(`choice_bits` p = 0.0018, where `choices` gave 0.0030), `hearts-mid-1`
-diverges (`choice_bits` p = 5.1e-33, where `choices` gave 4.3e-13), and
-`go-fish-frontier-1` and `oh-hell-frontier-1` diverge on `known_at_choice`
-alone, `go-fish-frontier-1` agreeing on `choice_bits` (p = 0.34) where it
-diverged on `choices` (p = 1.6e-45).
+**Amended 2026-12-11, after the first run and before the second.** The
+first run's real-game check compared two facts the check below replaces:
+`choices`, the count of decisions offering two or more candidates, and
+`known_at_choice` as a plain mean over those decisions. Both move when one
+choice is asked as several decisions, so a faithful file that asks "which
+rank" and then "which player" where the corpus file offers the pair
+diverges on them (issues #1147 and #1156); the check below compares the
+bits chosen and the knowledge weighed by them. The first run's results
+stand as recorded, on the earlier facts, under its calibration of
+2026-11-11 (each corpus file against itself, smallest p-value 0.34). The
+run's corpus-game drafts that played, compared again on 2026-12-11 with the
+seeds the run used, keep their verdicts. `hearts-frontier-0` and `-1` agree
+(`choice_bits` p = 0.0018 where `choices` gave 0.0030; `known_at_choice`
+0.96 where it gave 0.89). `hearts-mid-1` diverges (`choice_bits` p =
+5.1e-33 where `choices` gave 4.3e-13; `known_at_choice` 0.19 both ways).
+`go-fish-frontier-1` diverges on `known_at_choice` alone (p = 1.6e-45 where
+it gave 1.2e-44), agreeing on `choice_bits` (p = 0.34) where it diverged on
+`choices` (p = 1.6e-45). `oh-hell-frontier-1` diverges on `known_at_choice`
+alone (p = 7.2e-43 where it gave 1.6e-45).
 
 ## Design
 
@@ -229,13 +233,16 @@ Every figure is derived from the recorded rounds by `author_run` and
   exactly, and, as distributions over 100 seeded uniform-random playouts
   each, the bits chosen (`choice_bits`: the base-2 log of the product of
   every decision's candidate count), Length Stops, the number of seats
-  sharing the win, and the mean number of card identities the deciding seat
-  has been shown at each of its choices (decisions offering two or more
-  candidates). A forced pick adds no bits, and a choice asked as several
-  decisions whose candidate counts multiply to the count one decision offers
-  adds the bits that decision adds, exactly, so a file that asks "which
-  rank" and then "which player" where the corpus file offers the pair
-  chooses as many bits.
+  sharing the win, and what the deciding seat knows at its choices
+  (`known_at_choice`: the number of card identities it has been shown at
+  each decision, weighed by the bits that decision chooses, over the
+  playout's bits, 0.0 for a playout that chooses none). A forced pick adds
+  no bits and weighs nothing, and a choice asked as several decisions whose
+  candidate counts multiply to the count one decision offers, with nothing
+  shown to the seat between them, chooses the bits that decision chooses
+  with the knowledge it weighs, exactly, so a file that asks "which rank"
+  and then "which player" where the corpus file offers the pair agrees on
+  both.
   Two-sample Kolmogorov-Smirnov per playout fact, family-wise level 0.001
   split evenly across the four. The engine's hands-played count is not a
   fact: it counts the runs of a phase named `scoring`, a name a faithful
@@ -244,25 +251,25 @@ Every figure is derived from the recorded rounds by `author_run` and
   attempt**, whatever the checker said: a green file that is a reduced game
   is not a pass. A `diverges` that a rules read finds to be an encoding
   difference is overturned only by an amendment that names the attempt and
-  the fact, never silently. Encoding differences of one game that still
-  reach `diverges` include a choice cut into decisions whose later
-  candidates depend on the earlier ones, where uniform play over the
-  decisions is not uniform over the choice, so the playouts themselves
-  differ; a choice asked as two decisions where the corpus file offers one,
-  which can move the knowledge mean even when the candidate counts multiply
-  exactly, since the mean weighs the knowledge at that choice twice; and
-  either a cut or a forced pick one file offers and the other performs, in
-  a playout near `max_length`, which counts every pick, so the file with
-  more picks reaches a Length Stop the other does not. Calibration, measured
-  2026-12-10: each corpus file against itself, seeds 0..99 against 100..199,
-  100 playouts a side, each side taken by
+  the fact, never silently. An encoding difference of one game that still
+  reaches `diverges` is a choice cut into decisions whose later candidates
+  depend on the earlier ones: uniform play over the decisions is not
+  uniform over the choice, so the playouts themselves differ. Two cuts are
+  different games: a cut whose first decision shows the seat something, so
+  it makes the second knowing more; and a cut, or a forced pick one file
+  offers and the other performs, under one `max_length`, which counts every
+  pick, so the file with more picks reaches its Length Stop sooner.
+  Calibration, measured 2026-12-11: each corpus file against itself under
+  two pairings of seed ranges, 0..99 against 100..199 and 0..99 against
+  1000..1099, 100 playouts a side. Each side is taken by
   `python -m experiments.llm_eval.author_facts docs/games/<slug>.cardlang
-  --playouts 100 --seed-start <0 or 100>` and the two compared by
-  `author_facts.compare`. All three agree on every fact. Each game's
-  smallest p-value, against a per-fact level of 0.00025: `go-fish` 0.344
-  (`choice_bits`), `oh-hell` 0.344 (`known_at_choice`), `hearts` 0.556
-  (`choice_bits` and `known_at_choice`). `hearts`' 100 playouts take about
-  20 seconds, well inside the facts timeout of 900 seconds.
+  --playouts 100 --seed-start <0, 100 or 1000>` and each pairing compared
+  by `author_facts.compare`. All three agree on every fact in both
+  pairings. Each game's smallest p-value, against a per-fact level of
+  0.00025: `go-fish` 0.344 and 0.047 (`choice_bits` both), `oh-hell` 0.556
+  (`known_at_choice`) and 0.443 (`choice_bits`), `hearts` 0.556
+  (`choice_bits`) and 0.894 (`known_at_choice`). `hearts`' 100 playouts
+  take under 10 seconds, well inside the facts timeout of 900 seconds.
 
 ## What counts as a finding to file against epic #1043
 
