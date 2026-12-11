@@ -16,14 +16,17 @@ property:        a playout walks each observation event a seat is shown at
                  work of `known_at_choice` is linear in the log, not in the
                  log times the choices; and the count it takes at every
                  choice is the count `_known_identities` takes from scratch.
+                 A playout the rules refuse is recorded in the words
+                 `cardlang demo` prints for that refusal, after its seed.
 domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  a hand and named as they land face up) and of Go Fish, on
                  several seeds; and a hand-built pair of views in which a
                  card leaves the seat's zones with no event naming it, which
                  neither game above shows: each names every card a seat
-                 holds in that seat's log.
+                 holds in that seat's log. The play refusal of a green file.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
-                 at a choice. These pins witness it.
+                 at a choice, and `cardlang.cli`'s own renderer for the
+                 refusal. These pins witness them.
 does not prove:  that a playout's whole cost is linear: `derive` copies the
                  seat's log at each choice. Nor that the walk names every
                  card a log carries: the hand-built view pins that, and the
@@ -33,7 +36,8 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  adding a seat's zone cards to `_SeatKnowledge.named`
                  reddens the hand-built pin (a card that left the hand
                  unnamed stays counted); the playout pins stay green under
-                 it.
+                 it. The refusal pin is red under formatting the refusal by
+                 its class name and message.
 """
 
 from __future__ import annotations
@@ -265,3 +269,17 @@ def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:
         _known_identities(emptied, names),
     ] == [1, 0]
 
+
+def test_a_play_refusal_reads_as_the_command_line_prints_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from cardlang.cli import main
+
+    path = _write(tmp_path, "game.cardlang", HIGH_CARD.replace("move chosen 1 card", "move chosen 3 cards"))
+    record = extract(path, playouts=2, seed_start=0)
+    assert record.status is FactsStatus.PLAY_REFUSED
+    capsys.readouterr()
+    assert main(["demo", str(path), "--seed", "0"]) != 0
+    printed = capsys.readouterr().err.rstrip("\n")
+    assert f"{path}:" in printed
+    assert record.detail == f"seed 0:\n{printed}"

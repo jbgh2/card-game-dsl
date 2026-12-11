@@ -54,6 +54,11 @@ once (`_SeatKnowledge`), and the count it takes at each choice is the count
 `_known_identities` takes from the whole view. Held by: a single owner, the
 one reader of a log at a choice, and the pins in
 experiments/llm_eval/tests/test_author_facts.py.
+Establishes: a `play_refused` record's detail is the refusing seed and then
+the text `cardlang demo` prints on stderr for the refusal: its place in the
+file, its phase and zone, and its advice. Held by: a single owner, the
+command line's own renderer (`cardlang.cli._refused_in_play`), which the
+detail is captured from, and a pin against `cardlang demo` itself.
 Illegal after: reading a returns vector as a fact (two faithful encodings may
 score on different scales), and comparing two files' playouts line by line.
 """
@@ -61,6 +66,8 @@ score on different scales), and comparing two files' playouts line by line.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import math
 import random
@@ -71,9 +78,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from .author_check import checker_env
+
+if TYPE_CHECKING:
+    from cardlang.runtime.errors import GameDescriptionError
+    from cardlang.runtime.state import IllegalMove
 
 #: The per-playout facts, in the order a report lists them. One registry:
 #: `PlayoutFacts` carries exactly these fields and `compare` tests exactly
@@ -250,6 +261,18 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
     )
 
 
+def _as_the_command_line_prints(path: Path, exc: GameDescriptionError | IllegalMove) -> str:
+    """A play refusal in the words `cardlang demo` prints for it on stderr,
+    through the command line's own renderer."""
+    from cardlang.cli import _refused_in_play
+
+    told, printer = _refused_in_play(path, exc)
+    printed = io.StringIO()
+    with contextlib.redirect_stderr(printed):
+        printer(told)
+    return printed.getvalue().rstrip("\n")
+
+
 def extract(path: Path, *, playouts: int, seed_start: int) -> FactsRecord:
     """The facts of the file at `path`, in this process."""
     from cardlang.diagnostics import DiagnosticError
@@ -272,7 +295,7 @@ def extract(path: Path, *, playouts: int, seed_start: int) -> FactsRecord:
                 players=game.players.count,
                 component_set=game.deck,
                 playouts=tuple(rows),
-                detail=f"seed {seed}: {type(exc).__name__}: {exc}",
+                detail=f"seed {seed}:\n{_as_the_command_line_prints(path, exc)}",
                 wall_seconds=round(time.monotonic() - started, 3),
             )
     return FactsRecord(
