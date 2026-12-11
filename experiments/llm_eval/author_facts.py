@@ -1,5 +1,5 @@
-"""The authoring benchmark's real-game check: encoding-invariant facts of a
-game file, and the differential that compares two files by them.
+"""The authoring benchmark's real-game check: facts of a game file that
+survive relabelling, and the differential that compares two files by them.
 
 A model-written game and the corpus file for the same game number their
 actions differently, deal through different statement sequences and name
@@ -12,30 +12,64 @@ distribution is a property of the tree, not of its labels. So the check
 compares facts that survive relabelling:
 
 - the table: the seat count and the Component Set, exactly;
-- per playout, under uniform-random play: the choices made (decisions
-  offering two or more candidates, so a forced pick one encoding offers and
-  another performs is not counted), whether the playout reached the game's
-  `max_length` (a Length Stop), how many seats share the win, and the mean
-  number of distinct card identities the deciding seat has been shown (its
-  zones' identity views plus every card its observation log names) at each
-  of its choices.
+- per playout, under uniform-random play: the bits chosen (`choice_bits`,
+  the base-2 log of the product of every decision's candidate count), whether
+  the playout reached the game's `max_length` (a Length Stop), how many seats
+  share the win, and what the deciding seat knows at its choices
+  (`known_at_choice`): the number of distinct card identities it has been
+  shown (its zones' identity views plus every card its observation log
+  names) at each decision, weighed by the bits that decision chooses, over
+  the playout's bits, to six places (0.0 for a playout that chooses none).
+
+Neither fact over decisions sees a forced pick, which one encoding offers and
+another performs: it chooses no bits, so it adds nothing and weighs nothing.
+Nor do they see a choice cut into decisions whose candidate counts multiply
+to the count one decision offers (two, then three, against six), with
+nothing shown to the seat between them: the cut chooses the same bits, with
+the same knowledge, exactly. Both rest on exact integer products, the
+candidate counts and each count raised to the identities its seat has been
+shown, so equal products are equal facts. `choice_bits` is the product's
+log to the last bit; `known_at_choice` is a quotient of two logs rounded to
+six places, so two files whose seats know the same at every decision under
+other candidate counts, whose quotients part only in the last bits, give
+one value.
+`move chosen N cards` is N decisions from a shrinking pool, so it adds the
+bits of the ordered picks, as N single-card moves do; a `where jointly`
+decision offers each set of cards once, not each order of it, so it adds
+fewer bits than `move chosen N cards` picking the same sets, and the two
+encodings of one choice can diverge (issue #1158). A pool's candidates are
+counted, duplicates included, by design: uniform play picks among the
+candidates offered, so the bits count the branching the playouts have.
 
 The engine's `hands_played` is deliberately not a fact: it counts the runs
 of a phase named `scoring`, so two faithful encodings that name their phases
 differently would disagree on it.
 
-The playout facts are compared as distributions, sample against sample, by
-a two-sample Kolmogorov-Smirnov test (`ks_two_sample`), with a family-wise
+The playout facts are compared as distributions, sample against sample, by a
+two-sample Kolmogorov-Smirnov test (`ks_two_sample`), with a family-wise
 level split evenly across the facts. A fact whose two samples differ beyond
 that level refutes the file; a file that refutes no fact AGREES ON THE FACTS
 COMPARED, which is the strongest claim this instrument makes. It is never
-"is the real game": a rule uniform play rarely reaches (shooting the moon), a
-scoring magnitude (the winner set is compared, never the returns), and an
-information structure that differs only in what a seat may infer rather
-than in what it is shown, all pass unseen. And a refutation can be an
-encoding that changes the tree's shape without changing the game (a choice
-offered as two decisions where the reference offers one), so a refuted file
-carries the facts that disagreed for a rules read to confirm or overturn.
+"is the real game": a rule uniform play rarely reaches (shooting the moon),
+a scoring magnitude (the winner set is compared, never the returns), and an
+information structure that differs only in what a seat may infer rather than
+in what it is shown, all pass unseen. So can a removed decision of few
+candidates beside wide ones: it moves the bits chosen by its share alone,
+which the playouts a side may not resolve. A two-way choice removed beside a
+sixteen-way one passes at 100 playouts a side and is refuted at 400. And a
+refutation can be an encoding that changes the tree's shape without changing
+the game, so a refuted file carries the facts that disagreed for a rules
+read to confirm or overturn. Such encodings include a choice cut into
+decisions whose later candidates depend on the earlier ones, where uniform
+play over the decisions is not uniform over the whole choice, so the
+playouts themselves differ and no fact over them is blind to the cut. A cut
+whose first decision shows the seat something is a different game rather
+than an encoding of one: it makes the second decision knowing more. A cut
+whose counts multiply to the whole's, with nothing shown between, or a
+forced pick one file offers and the other performs, meets `max_length`,
+which counts every pick: where playouts reach the bound, the file with more
+picks stops sooner and the facts move; where they do not, that cut or pick
+changes nothing the facts see.
 
 The facts are taken in a subprocess (`python -m
 experiments.llm_eval.author_facts FILE`), so a model-written file that hangs
@@ -49,6 +83,27 @@ refusal as `refused`, never as facts).
 Establishes: `FactsRecord`, one per file, carrying the table facts and one
 `PlayoutFacts` per seeded playout or the reason there are none; `compare`
 returning a `Differential` whose verdict is one of `DifferentialVerdict`.
+Establishes: every playout fact extracted is compared. Held by: a single
+owner, `PlayoutFacts`, whose fields `PLAYOUT_FACTS` is derived from, for
+the registry; and, for `compare` reading the whole registry and nothing
+else, a pin that the facts it returns are the table facts and then
+`PLAYOUT_FACTS`.
+Establishes: `choice_bits` is log2 of the product of every decision's
+candidate count, so a forced pick adds nothing and decisions whose counts
+multiply to one decision's count add what it adds, to the last bit. Held by:
+integer arithmetic, the product taken exactly and its log once, and the pins
+in experiments/llm_eval/tests/test_author_facts.py.
+Establishes: `known_at_choice` is log2 of the product of every decision's
+candidate count raised to the identities its seat has been shown, over
+`choice_bits`, the same number the record carries, rounded to six places;
+so a forced pick weighs nothing, decisions whose counts multiply to one
+decision's count, made with the same knowledge, give the same integers and
+so the same value, and quotients equal in exact arithmetic reached through
+other products round to one value unless they straddle a sixth-place
+boundary. Held by: the same pins for the formula and the rounding; the
+exactness of both products by the integer arithmetic alone, a lower rung,
+since a decision-by-decision float sum moves the fact by less than its
+sixth place and no pin separates it.
 Establishes: a playout walks each observation event a seat is shown at most
 once (`_SeatKnowledge`), and the count it takes at each choice is the count
 `_known_identities` takes from the whole view. Held by: a single owner, the
@@ -62,6 +117,10 @@ Establishes: the record `main` prints is ASCII, so it reaches the parent
 whole under any locale's encoding. Held by: `json.dumps` escaping, and a pin.
 Illegal after: reading a returns vector as a fact (two faithful encodings may
 score on different scales), and comparing two files' playouts line by line.
+A record's playout facts are read only by the code that wrote them
+(`FactsRunner.run`, from the subprocess it starts): a committed run's record
+carries the facts of the code it ran at, and `FactsRecord.from_dict` reads
+the facts of this code alone.
 """
 
 from __future__ import annotations
@@ -76,7 +135,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -86,16 +145,6 @@ from .author_check import checker_env
 if TYPE_CHECKING:
     from cardlang.runtime.errors import GameDescriptionError
     from cardlang.runtime.state import IllegalMove
-
-#: The per-playout facts, in the order a report lists them. One registry:
-#: `PlayoutFacts` carries exactly these fields and `compare` tests exactly
-#: these, so a fact cannot be extracted and never compared.
-PLAYOUT_FACTS: Final[tuple[str, ...]] = (
-    "choices",
-    "length_stopped",
-    "winner_count",
-    "known_at_choice",
-)
 
 #: The family-wise level the playout facts are refuted at. Split evenly
 #: across `PLAYOUT_FACTS` (Bonferroni), so a faithful file is refuted on any
@@ -119,13 +168,22 @@ class FactsStatus(Enum):
 
 @dataclass(frozen=True)
 class PlayoutFacts:
-    """One seeded uniform-random playout's facts (`PLAYOUT_FACTS`)."""
+    """One seeded uniform-random playout's facts: its seed, then every fact
+    `compare` tests (`PLAYOUT_FACTS`)."""
 
     seed: int
-    choices: int
+    choice_bits: float
     length_stopped: int
     winner_count: int
     known_at_choice: float
+
+
+#: The per-playout facts, in the order a report lists them: every field of
+#: `PlayoutFacts` but its seed, so a fact cannot be extracted and never
+#: compared.
+PLAYOUT_FACTS: Final[tuple[str, ...]] = tuple(
+    f.name for f in fields(PlayoutFacts) if f.name != "seed"
+)
 
 
 @dataclass(frozen=True)
@@ -228,7 +286,11 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
     logs: dict[int, list[ObservationEvent]] = {p: [] for p in range(seats)}
     world: list[Any] = []
     knowledge: dict[int, _SeatKnowledge] = {}
-    counts = {"choices": 0, "known": 0}
+    # Both stay exact integers, so equal products give equal facts to the
+    # last bit: `branches` is the product of every decision's candidate
+    # count, `weighed` the product of each count raised to the identities
+    # its seat has been shown.
+    counts = {"branches": 1, "weighed": 1}
 
     def observe(player: int, event: ObservationEvent) -> None:
         logs[player].append(event)
@@ -242,9 +304,10 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
         taken = iter(play_uniformly(player, candidates, count))
 
         def decide(actor: int, pool: list[Any]) -> Any:
+            counts["branches"] *= len(pool)
             if len(pool) >= 2:
-                counts["choices"] += 1
-                counts["known"] += knowledge[actor].known(derive(actor, world[0], logs[actor]))
+                known = knowledge[actor].known(derive(actor, world[0], logs[actor]))
+                counts["weighed"] *= len(pool) ** known
             return next(taken)
 
         return sequential_decisions(player, candidates, count, decide)
@@ -252,13 +315,13 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
     result = play_game(
         game, rng, None, chooser=choose, observer=observe, on_first_decision=hold
     )
-    choices = counts["choices"]
+    choice_bits = math.log2(counts["branches"])
     return PlayoutFacts(
         seed=seed,
-        choices=choices,
+        choice_bits=choice_bits,
         length_stopped=int(result.ended_by is EndedBy.LENGTH),
         winner_count=len(result.winners),
-        known_at_choice=round(counts["known"] / choices, 6) if choices else 0.0,
+        known_at_choice=round(math.log2(counts["weighed"]) / choice_bits, 6) if choice_bits else 0.0,
     )
 
 
