@@ -45,30 +45,31 @@ The engine's `hands_played` is deliberately not a fact: it counts the runs
 of a phase named `scoring`, so two faithful encodings that name their phases
 differently would disagree on it.
 
-The playout facts are compared as distributions, sample against sample, by
-a two-sample Kolmogorov-Smirnov test (`ks_two_sample`), with a family-wise
+The playout facts are compared as distributions, sample against sample, by a
+two-sample Kolmogorov-Smirnov test (`ks_two_sample`), with a family-wise
 level split evenly across the facts. A fact whose two samples differ beyond
 that level refutes the file; a file that refutes no fact AGREES ON THE FACTS
 COMPARED, which is the strongest claim this instrument makes. It is never
-"is the real game": a rule uniform play rarely reaches (shooting the moon), a
-scoring magnitude (the winner set is compared, never the returns), and an
-information structure that differs only in what a seat may infer rather
-than in what it is shown, all pass unseen. So can a removed decision of few
+"is the real game": a rule uniform play rarely reaches (shooting the moon),
+a scoring magnitude (the winner set is compared, never the returns), and an
+information structure that differs only in what a seat may infer rather than
+in what it is shown, all pass unseen. So can a removed decision of few
 candidates beside wide ones: it moves the bits chosen by its share alone,
-which the playouts a side may not resolve. A two-way choice removed beside
-a sixteen-way one passes at 100 playouts a side and is refuted at 400. And
-a refutation can be an
-encoding that changes the tree's shape without changing the game, so a
-refuted file carries the facts that disagreed for a rules read to confirm or
-overturn. Such encodings include a choice cut into decisions whose later
-candidates depend on the earlier ones, where uniform play over the decisions
-is not uniform over the whole choice, so the playouts themselves differ and
-no fact over them is blind to the cut. A cut whose first decision shows
-the seat something is a different game rather than an encoding of one: it
-makes the second decision knowing more. A cut, or a forced pick one file
-offers and the other performs, meets `max_length`, which counts every pick:
-where playouts reach the bound, the file with more picks stops sooner and
-the facts move; where they do not, the cut changes nothing the facts see.
+which the playouts a side may not resolve. A two-way choice removed beside a
+sixteen-way one passes at 100 playouts a side and is refuted at 400. And a
+refutation can be an encoding that changes the tree's shape without changing
+the game, so a refuted file carries the facts that disagreed for a rules
+read to confirm or overturn. Such encodings include a choice cut into
+decisions whose later candidates depend on the earlier ones, where uniform
+play over the decisions is not uniform over the whole choice, so the
+playouts themselves differ and no fact over them is blind to the cut. A cut
+whose first decision shows the seat something is a different game rather
+than an encoding of one: it makes the second decision knowing more. A cut
+whose counts multiply to the whole's, with nothing shown between, or a
+forced pick one file offers and the other performs, meets `max_length`,
+which counts every pick: where playouts reach the bound, the file with more
+picks stops sooner and the facts move; where they do not, that cut or pick
+changes nothing the facts see.
 
 The facts are taken in a subprocess (`python -m
 experiments.llm_eval.author_facts FILE`), so a model-written file that hangs
@@ -99,8 +100,10 @@ so a forced pick weighs nothing, decisions whose counts multiply to one
 decision's count, made with the same knowledge, give the same integers and
 so the same value, and quotients equal in exact arithmetic reached through
 other products round to one value unless they straddle a sixth-place
-boundary. Held by: integer arithmetic, as for `choice_bits`, the rounding,
-and the same pins.
+boundary. Held by: the same pins for the formula and the rounding; the
+exactness of both products by the integer arithmetic alone, a lower rung,
+since a decision-by-decision float sum moves the fact by less than its
+sixth place and no pin separates it.
 Establishes: a playout walks each observation event a seat is shown at most
 once (`_SeatKnowledge`), and the count it takes at each choice is the count
 `_known_identities` takes from the whole view. Held by: a single owner, the

@@ -28,7 +28,12 @@ property:        a playout walks each observation event a seat is shown at
                  bits and weighs nothing; `move chosen N cards` adds what N
                  single-card moves add. Files whose seats know the same at
                  every decision under other candidate counts agree on
-                 `known_at_choice`.
+                 `known_at_choice`. A playout choosing no bits knows 0.0.
+                 `choice_bits` stays exact past a float's range. `compare`
+                 on a record against itself returns exactly the table facts
+                 and then `PLAYOUT_FACTS`. A removed two-way choice beside a
+                 sixteen-way one agrees at 100 playouts a side and diverges
+                 at 400, a limit held on both sides.
 domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  a hand and named as they land face up) and of Go Fish, on
                  several seeds; and a hand-built pair of views in which a
@@ -97,16 +102,17 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  counts both, and counting distinct candidates leaves every
                  pin green. A cut whose first decision shows the seat
                  something is a different game, and the facts see it: it
-                 makes the second decision knowing more. A cut, or a forced
-                 pick one file offers and the other performs, meets
-                 `max_length`, which counts every pick: where playouts
-                 reach the bound, the file with more picks stops sooner and
-                 the facts move (`PICK_ONE` and `PICK_TWO` at
-                 `max_length: 1` stop on every playout of the second
-                 alone); where they do not, the cut changes nothing the
-                 facts see. The two facts do not refute every removed rule
-                 at 100 playouts a side: a removed decision of few
-                 candidates beside wide ones moves `choice_bits` by its
+                 makes the second decision knowing more. A cut whose
+                 counts multiply to the whole's, with nothing shown
+                 between, or a forced pick one file offers and the other
+                 performs, meets `max_length`, which counts every pick:
+                 where playouts reach the bound, the file with more picks
+                 stops sooner and the facts move (`PICK_ONE` and `PICK_TWO`
+                 at `max_length: 1` stop on every playout of the second
+                 alone); where they do not, that cut or pick changes
+                 nothing the facts see. The two facts do not refute every
+                 removed rule at 100 playouts a side: a removed decision of
+                 few candidates beside wide ones moves `choice_bits` by its
                  share alone, and such a file can pass, as the bonus pair
                  agrees at 100 and diverges at 400.
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin

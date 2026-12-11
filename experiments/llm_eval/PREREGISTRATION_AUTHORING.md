@@ -263,10 +263,11 @@ Every figure is derived from the recorded rounds by `author_run` and
   sets: the first offers each set once, the second each order of it, so
   they choose different bits (issue #1158). A cut whose first decision
   shows the seat something is a different game: it makes the second
-  decision knowing more. A cut, or a forced pick one file offers and the
-  other performs, meets `max_length`, which counts every pick: where
-  playouts reach the bound, the file with more picks stops sooner and the
-  facts move; where they do not, the cut changes nothing the facts see.
+  decision knowing more. A cut whose counts multiply to the whole's, with
+  nothing shown between, or a forced pick one file offers and the other
+  performs, meets `max_length`, which counts every pick: where playouts
+  reach the bound, the file with more picks stops sooner and the facts
+  move; where they do not, that cut or pick changes nothing the facts see.
   Calibration, measured 2026-12-11: each corpus file against itself under
   two pairings of seed ranges, 0..99 against 100..199 and 0..99 against
   1000..1099, 100 playouts a side. Each side is taken by
