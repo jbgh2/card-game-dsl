@@ -127,6 +127,12 @@ held by:    (f) is Derived and Pinned: the sequence a sentence names is
             red under: in `cardlang.parse._clause_tail`, return `once` for an
             enclosable construct too (the nesting cells whose inner construct
             may end are told a repeat that may be the enclosing rule's).
+            red under: in `cardlang.parse._clause_sentence`, close every
+            sentence naming a clause owed with "comes before" (the
+            enclosable duplicates, the `elif` pin, and the nesting cells
+            whose word begins a clause printed before the one owed).
+            red under: close every such sentence with "is due where" (the
+            swap and delete cells).
             red under: in `cardlang.parse._syntax_error`, tell the repeat
             under `clause-out-of-place` (the duplicate cells of a statement
             construct; ADR-0025 files dropping a repeat under
@@ -1220,7 +1226,10 @@ def test_a_clause_out_of_its_place_is_told_the_sequence(
     elif mutation == "duplicate":
         due = next(j for j in range(k + 1, len(clauses)) if not clauses[j][1])
         assert message.startswith(f"syntax error: unexpected `{first[k]}`;"), message
-        assert f", so `{first[due]} " in message and message.endswith(f"comes before `{first[k]}`"), message
+        # The repeat begins a clause the printed sequence shows before the
+        # one owed, so the clause owed is said to be due where it stands.
+        assert f", so `{first[due]} " in message, message
+        assert message.endswith(f"is due where this `{first[k]}` stands"), message
         assert _code_of(key, mutated) == "clause-out-of-place", message
     else:
         assert _code_of(key, mutated) == "clause-out-of-place", message
@@ -1556,8 +1565,17 @@ _NESTING_SLIPS = ("inner-left-out", "inner-first-for-due", "outer-again")
 _OWED_SPELLED_INSIDE = (
     "the clause owed is spelled inside a value nested in the construct, and the "
     "check that withholds a sentence contradicting the line reads lexemes, not "
-    "nesting (issue #TBD, to be filed by the operator)"
+    "nesting (issue #1172)"
 )
+
+
+def _closing(firsts: list[str], word: str, owed: int) -> str:
+    """How a sentence closes where `owed` is the clause owed and `word` the
+    word refused: where every clause the word begins stands before the one
+    owed in the sequence printed, "comes before" would read as contradicting
+    it, so the clause is said to be due where the word stands."""
+    places = [at for at, first in enumerate(firsts) if first == word]
+    return "due" if places and all(at < owed for at in places) else "before"
 
 
 def _nesting_cells() -> list[tuple[str, str, str, str]]:
@@ -1592,7 +1610,11 @@ def _nesting_cells() -> list[tuple[str, str, str, str]]:
                 # no longer this slip.
                 if due > 0 and following != inner_first[due]:
                     left_out = texts[:due] + texts[due + 1 :]
-                    told = f"{lead}|{inner_first[due]}|{following}" if following in inner_first else ""
+                    told = (
+                        f"{lead}|{inner_first[due]}|{following}|{_closing(inner_first, following, due)}"
+                        if following in inner_first
+                        else ""
+                    )
                     cells.append((f"{name}-inner-left-out", at_slot(_whole(inner, left_out)), told, ""))
                 if due > 0:
                     _, operand = _keyword_run(texts[due])
@@ -1600,7 +1622,7 @@ def _nesting_cells() -> list[tuple[str, str, str, str]]:
                     # A first keyword that is also an operator joins the operand
                     # before it, and the text is another reading, not this slip.
                     source = at_slot(_whole(inner, respelled))
-                    told = f"{lead}|{inner_first[due]}|{inner_first[0]}"
+                    told = f"{lead}|{inner_first[due]}|{inner_first[0]}|{_closing(inner_first, inner_first[0], due)}"
                     if inner_first[0] in _infix_keywords():
                         slipped = source.index(_whole(inner, respelled)) + len(_whole(inner, respelled[:due])) + 1
                         told = f"past|{slipped}"
@@ -1618,8 +1640,8 @@ def _nesting_cells() -> list[tuple[str, str, str, str]]:
                         told = "once"
                     elif _held_after(clauses, after, slot):
                         owed = next(j for j in range(slot + 1, len(clauses)) if not clauses[j][1])
-                        told = f"{_keyword_run(head)[0]}|{outer_first[owed]}|{word}"
-                    spelled_inside = told.count("|") == 2 and told.split("|")[1] in _whole(inner, shortest).split(" ")
+                        told = f"{_keyword_run(head)[0]}|{outer_first[owed]}|{word}|{_closing(outer_first, word, owed)}"
+                    spelled_inside = told.count("|") == 3 and told.split("|")[1] in _whole(inner, shortest).split(" ")
                     cells.append(
                         (
                             f"{name}-outer-again",
@@ -1669,12 +1691,11 @@ def test_a_construct_inside_another_is_told_only_what_is_true_of_it(source: str,
     if told == "once":
         assert code == "written-twice" and message.endswith("is written once"), message
         return
-    lead, owed, word = told.split("|")
+    lead, owed, word, closing = told.split("|")
     assert code == "clause-out-of-place", message
     assert message.startswith(f"syntax error: unexpected `{word}`; `{lead}` is written"), message
-    assert message.endswith(f"so `{owed} ...` comes before `{word}`") or (
-        f", so `{owed} " in message and message.endswith(f"comes before `{word}`")
-    ), message
+    ending = f"is due where this `{word}` stands" if closing == "due" else f"comes before `{word}`"
+    assert f", so `{owed} " in message and message.endswith(ending), message
 
 
 def test_the_nesting_axis_is_not_empty_and_the_enclosable_set_is_the_renderers() -> None:
@@ -1737,7 +1758,7 @@ _SEQUENCE_PINS: dict[str, tuple[str, str]] = {
     "an `if` chain with a `then` where `else` is owed": (
         "let v = if 1 > 2 then 1 elif 2 > 3 then 2 then 4 else 3",
         "unexpected `then`; `if` is written `if ... then ... [elif ... then ...] else ...` "
-        "(a clause in `[ ]` may be left out or written more than once), so `else ...` comes before `then`",
+        "(a clause in `[ ]` may be left out or written more than once), so `else ...` is due where this `then` stands",
     ),
     # Alternatives that share their opening: each is a whole sequence, and
     # the join cannot be read as a clause.
