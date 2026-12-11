@@ -36,7 +36,10 @@ one value.
 `move chosen N cards` is N decisions from a shrinking pool, so it adds the
 bits of the ordered picks, as N single-card moves do; a `where jointly`
 decision offers each set of cards once, not each order of it, so it adds
-fewer bits than `move chosen N cards` picking the same sets.
+fewer bits than `move chosen N cards` picking the same sets, and the two
+encodings of one choice can diverge (issue #1158). A pool's candidates are
+counted, duplicates included, by design: uniform play picks among the
+candidates offered, so the bits count the branching the playouts have.
 
 The engine's `hands_played` is deliberately not a fact: it counts the runs
 of a phase named `scoring`, so two faithful encodings that name their phases
@@ -60,11 +63,12 @@ refuted file carries the facts that disagreed for a rules read to confirm or
 overturn. Such encodings include a choice cut into decisions whose later
 candidates depend on the earlier ones, where uniform play over the decisions
 is not uniform over the whole choice, so the playouts themselves differ and
-no fact over them is blind to the cut. Two cuts are different games rather
-than encodings of one: a cut whose first decision shows the seat something,
-so it makes the second knowing more; and a cut, or a forced pick one file
-offers and the other performs, under the same `max_length`, which counts
-every pick, so the file with more picks reaches its Length Stop sooner.
+no fact over them is blind to the cut. A cut whose first decision shows
+the seat something is a different game rather than an encoding of one: it
+makes the second decision knowing more. A cut, or a forced pick one file
+offers and the other performs, meets `max_length`, which counts every pick:
+where playouts reach the bound, the file with more picks stops sooner and
+the facts move; where they do not, the cut changes nothing the facts see.
 
 The facts are taken in a subprocess (`python -m
 experiments.llm_eval.author_facts FILE`), so a model-written file that hangs

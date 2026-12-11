@@ -85,59 +85,66 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  them, decision by decision in floating point moves
                  `known_at_choice` by far less than its sixth place and
                  leaves every pin green: the rounding absorbs it. Nor a cut
-                 whose later candidates depend on
-                 the earlier ones, which changes the playouts themselves; nor a `where jointly` decision, which offers
-                 each set of cards once rather than each order of it,
-                 against `move chosen N cards` picking the same sets. A
-                 pool's candidates are counted, not its distinct
-                 candidates: a two-deck pool holding two equal cards counts
-                 both, and counting distinct candidates leaves every pin
-                 green. Two cuts are different games, and the facts see
-                 them: a cut whose first decision shows the seat something,
-                 so it makes the second knowing more; and a cut, or a forced
-                 pick one file offers and the other performs, under one
-                 `max_length`, which counts every pick, so the file with more
-                 picks reaches its Length Stop sooner: `PICK_ONE` and
-                 `PICK_TWO` at `max_length: 1` stop on every playout of the
-                 second alone. A removed decision of few candidates beside
-                 wide ones moves `choice_bits` by its share alone, and at
-                 100 playouts a side such a file can pass: the bonus pair
+                 whose later candidates depend on the earlier ones, which
+                 changes the playouts themselves; nor a `where jointly`
+                 decision, which offers each set of cards once rather than
+                 each order of it, against `move chosen N cards` picking
+                 the same sets: the two encodings choose different bits
+                 (issue #1158). A pool's candidates are counted, duplicates
+                 included, by design: uniform play picks among the
+                 candidates offered, so the bits count the branching the
+                 playouts have; a two-deck pool holding two equal cards
+                 counts both, and counting distinct candidates leaves every
+                 pin green. A cut whose first decision shows the seat
+                 something is a different game, and the facts see it: it
+                 makes the second decision knowing more. A cut, or a forced
+                 pick one file offers and the other performs, meets
+                 `max_length`, which counts every pick: where playouts
+                 reach the bound, the file with more picks stops sooner and
+                 the facts move (`PICK_ONE` and `PICK_TWO` at
+                 `max_length: 1` stop on every playout of the second
+                 alone); where they do not, the cut changes nothing the
+                 facts see. The two facts do not refute every removed rule
+                 at 100 playouts a side: a removed decision of few
+                 candidates beside wide ones moves `choice_bits` by its
+                 share alone, and such a file can pass, as the bonus pair
                  agrees at 100 and diverges at 400.
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin
-                 (every event is walked again at each later choice), and
-                 adding a seat's zone cards to `_SeatKnowledge.named`
-                 reddens the hand-built pin (a card that left the hand
-                 unnamed stays counted); the playout pins stay green under
-                 it. Walking a log from one event past `read` reddens the
-                 grown-log pin by value. Handing a seat no names reddens the
-                 Go Fish pin alone. The refusal pin is red under formatting
-                 either class by its name and message, and the Latin-1 pin
-                 under printing the record unescaped. Counting decisions
-                 instead of bits reddens both factored pairs through
-                 `compare`, both `FACTORED` and both `KNOWING` pins, the
-                 one-move pin and the work pin's value. Summing each
-                 decision's log2 in floating point reddens the `FACTORED`
-                 fifteen pin and the work pin, and leaves its six pin green. Counting a forced pick as a choice of
-                 two reddens both forced-pick pins and the reduced-copy pin.
-                 One count per Chooser call, or the call's whole pool at each
-                 of its decisions, reddens the one-move pin alone. Leaving
-                 `choice_bits` out of `compare` reddens the reduced-copy pin,
-                 the seven-card Go Fish pin and the bonus pin at 400;
-                 counting decisions instead of bits reddens the bonus pin at
-                 100. Skipping `length_stopped` or `winner_count` in
-                 `compare`, or dropping a field from `PLAYOUT_FACTS`,
-                 reddens the registry pin alone. A playout choosing no bits
-                 given 1.0 reddens the zero-bit pin alone; the product
-                 taken as a float raises OverflowError in the Hearts pin
-                 alone. The unweighted mean over
-                 decisions reddens the knowledge pair through `compare`, both
-                 `KNOWING` pins and the Go Fish pin; so does weighing by the
-                 candidate count instead of its bits. A forced pick weighed
-                 as a choice of two reddens the knowledge forced-pick pin
-                 alone. Leaving the knowledge out of the weight reddens
-                 both `KNOWING` pins, the public-hands pin and the Go Fish
-                 pin. Leaving the fact unrounded reddens the knock pin, both
-                 `KNOWING` pins and the Go Fish pin.
+                 (every event is walked again at each later choice), and adding
+                 a seat's zone cards to `_SeatKnowledge.named` reddens the
+                 hand-built pin (a card that left the hand unnamed stays
+                 counted); the playout pins stay green under it. Walking a log
+                 from one event past `read` reddens the work pin and the
+                 grown-log pin by value. Handing a seat no names reddens the Go
+                 Fish pin and the knock pin. The refusal pin is red under
+                 formatting either class by its name and message, and the
+                 Latin-1 pin under printing the record unescaped. Counting
+                 decisions instead of bits reddens both factored pairs through
+                 `compare`, the knock pin, the bonus pin at 100, both
+                 `FACTORED` and both `KNOWING` pins, the knowledge forced-pick
+                 pin, the one-move pin, the Hearts pin, the work pin's value
+                 and the Go Fish pin. Summing each decision's log2 in floating
+                 point reddens the `FACTORED` fifteen pin and the work pin, and
+                 leaves its six pin green. Counting a forced pick as a choice
+                 of two reddens both forced-pick pins and the reduced-copy pin.
+                 One count per Chooser call reddens the one-move pin and the
+                 Hearts pin; the call's whole pool at each of its decisions
+                 reddens the one-move pin alone. Leaving `choice_bits` out of
+                 `compare` reddens the reduced-copy pin, the seven-card Go Fish
+                 pin, the bonus pin at 400 and the registry pin. Skipping
+                 `length_stopped` or `winner_count` in `compare`, or dropping a
+                 field from `PLAYOUT_FACTS`, reddens the registry pin alone. A
+                 playout choosing no bits given 1.0 reddens the zero-bit pin
+                 alone; the product taken as a float raises OverflowError in
+                 the Hearts pin alone. The unweighted mean over decisions
+                 reddens the knowledge pair through `compare`, both `KNOWING`
+                 pins and the Go Fish pin; so does weighing by the candidate
+                 count instead of its bits. A forced pick weighed as a choice
+                 of two reddens the knowledge forced-pick pin alone. Leaving
+                 the knowledge out of the weight reddens both `KNOWING` pins,
+                 the public-hands pin and the Go Fish pin. Leaving the fact
+                 unrounded reddens the knock pin, both `KNOWING` pins and the
+                 Go Fish pin.
 """
 
 from __future__ import annotations

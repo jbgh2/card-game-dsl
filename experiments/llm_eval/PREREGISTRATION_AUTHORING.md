@@ -258,11 +258,15 @@ Every figure is derived from the recorded rounds by `author_run` and
   the fact, never silently. An encoding difference of one game that still
   reaches `diverges` is a choice cut into decisions whose later candidates
   depend on the earlier ones: uniform play over the decisions is not
-  uniform over the choice, so the playouts themselves differ. Two cuts are
-  different games: a cut whose first decision shows the seat something, so
-  it makes the second knowing more; and a cut, or a forced pick one file
-  offers and the other performs, under one `max_length`, which counts every
-  pick, so the file with more picks reaches its Length Stop sooner.
+  uniform over the choice, so the playouts themselves differ. Another is a
+  `where jointly` decision against `move chosen N cards` picking the same
+  sets: the first offers each set once, the second each order of it, so
+  they choose different bits (issue #1158). A cut whose first decision
+  shows the seat something is a different game: it makes the second
+  decision knowing more. A cut, or a forced pick one file offers and the
+  other performs, meets `max_length`, which counts every pick: where
+  playouts reach the bound, the file with more picks stops sooner and the
+  facts move; where they do not, the cut changes nothing the facts see.
   Calibration, measured 2026-12-11: each corpus file against itself under
   two pairings of seed ranges, 0..99 against 100..199 and 0..99 against
   1000..1099, 100 playouts a side. Each side is taken by
@@ -272,8 +276,10 @@ Every figure is derived from the recorded rounds by `author_run` and
   pairings. Each game's smallest p-value, against a per-fact level of
   0.00025: `go-fish` 0.344 and 0.047 (`choice_bits` both), `oh-hell` 0.556
   (`known_at_choice`) and 0.443 (`choice_bits`), `hearts` 0.556
-  (`choice_bits`) and 0.894 (`known_at_choice`). `hearts`' 100 playouts
-  take under 10 seconds, well inside the facts timeout of 900 seconds.
+  (`choice_bits`) and 0.894 (`known_at_choice`). On an Apple M5 (Mac17,4,
+  10 cores) on 2026-12-11, at load averages near 2, `hearts`' 100 playouts
+  took 7.8 to 7.9 seconds a side; the time varies with the machine and its
+  load, and the facts timeout is 900 seconds.
 
 ## What counts as a finding to file against epic #1043
 
