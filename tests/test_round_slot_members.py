@@ -22,7 +22,7 @@ domain:          every (round node, field) key of `_ROUND_QUERY_REGISTRIES`,
                  registered engines, and its `follows` a function of the
                  game beside a catalogue, so those slots are held to a loud,
                  coded, located refusal and not to a list; which words that
-                 refusal should name is issue #TBD. The move type a round
+                 refusal should name is issue #1163. The move type a round
                  form runs is told by its own refusal
                  (tests/test_construct_combination_validity.py::test_rejects_a_trick_round_naming_another_move_type).
 registry:        slots: `cardlang.resolve._ROUND_QUERY_REGISTRIES`; Trick
