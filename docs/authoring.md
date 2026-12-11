@@ -341,22 +341,171 @@ A game elicits a decision in one of a few ways, and which one you want follows
 from what is being decided:
 
 - **Which move** — `offer to <player> one of [move_a, move_b]`, a declared
-  Offering of Move Types, each with its own `when:` guard and effect.
+  Offering of Move Types, each with its own parameters, `when:` guard and
+  effect (below).
 - **A structured interaction** — trick play is a `round` form, the kernel
   construct ([decisions.md](decisions.md),
-  "Interactive decisions: a kernel and an in-DSL standard library"); an
+  "Interactive decisions: a kernel and an in-DSL standard library"), and a
+  game whose cards do not follow their printed suits states its own Trick
+  Order (below); an
   auction, a betting street or a poll is a `turns` ring whose body is an
   `offer` ([decisions.md](decisions.md), "The `turns` form" and
   "Auctions, polls and betting rings are `turns` plus `offer`").
 - **An integer** — `choose integer in 0 .. 13`, optionally capped or excluding
   one value ([decisions.md](decisions.md), "`choose` as expression"). Integer
-  decisions only; the section is explicit that the others are not `choose`.
+  decisions only: a choice of a seat, a rank, a suit or a card is a Move
+  Type's parameters, below.
 - **Which cards** — a transfer with a `chosen` selection, the vocabulary and
   its `where` filter being [decisions.md](decisions.md),
   "The operation vocabulary".
 
 A single-actor stretch runs inside `as <player> { }`
 ([decisions.md](decisions.md), "Single-actor decisions: the `as` block").
+
+**A Move Type can take parameters, and its offer is every legal combination
+of them, as one decision.** Each parameter's type is a parameter domain:
+`Player`, `Rank`, `Suit`, `Suit?` or `Card`. The `when:` guard reads the
+parameters like any other name, and an `offer` presents the cross-product of
+the parameter domains that the guard lets through as one menu, one pick,
+never a Move Type first and its arguments after. "Give another seat
+every card of a suit you hold" is one move type:
+
+```cardlang
+game HotSuit {
+
+  players: 3
+  max_length: 200
+
+  cards: standard52
+  ranking: aces high
+
+  zones {
+    deck         : Deck
+    hand[player] : Hand<player>
+  }
+
+  state {
+    score[player] : Integer = 0
+  }
+
+  phase play {
+    shuffle deck
+    deal 4 cards from deck to each hand
+    turns t from 0 over all players until deck is empty {
+      offer to t one of [pass_suit]
+    }
+  }
+
+  winner: highest score
+}
+
+move_type pass_suit(target : Player, suit : Suit) {
+  when: target is not actor and (any card in hand[actor] where card.suit is suit)
+  effect {
+    score[actor] += number of cards in hand[actor] where card.suit is suit
+    move all cards from hand[actor] where card.suit is suit to hand[target]
+    draw 1 card from deck to hand[actor]
+  }
+}
+```
+
+At the first decision of this deal P0 holds no diamonds, so the offer is
+each other seat crossed with each suit P0 holds:
+
+```console
+$ cardlang demo hot-suit.cardlang --seed 0 --decisions
+...
+   0  P0 chooses 1 of 6: pass_suit(1,clubs), pass_suit(1,hearts), pass_suit(1,spades), pass_suit(2,clubs), pass_suit(2,hearts), pass_suit(2,spades)
+```
+
+`Player` ranges over the seats, `Rank` over the game's `ranking:`, `Suit?`
+over the four suits and `none`, and `Card` over the acting seat's hand zone;
+a `Card` parameter is its Move Type's only one. The corpus has each:
+`steal(target : Player)` in `docs/games/coup.cardlang`,
+`submit_bid(strain : Suit?)` in `docs/games/bridge.cardlang`, and
+`play_card(c : Card)` in `docs/games/schnapsen.cardlang`. The parameter
+domains and how the offer becomes OpenSpiel actions are
+[decisions.md](decisions.md), "Declared parameter domains".
+
+**A trick can follow the game's own Trick Order rather than the printed
+suits.** A trick round names its trump suit, if it has one, in a `trump`
+clause, and a card follows by its printed suit. Where a card's part in the
+trick is not its printed suit, a queen that is a trump whatever suit it is
+printed in or a card that follows no suit at all, the game states its
+[Trick Order](glossary/trick-order.md) as three functions:
+`is_trump(card)`; `follow_class(card)`, the class a card follows as, its
+printed suit unless the game answers otherwise; and `card_strength(card)`,
+higher beating lower, `rank_value(card)` unless the game answers otherwise.
+The trick round then names `winner highest_by_trick_order` in place of its
+`trump` clause and winner, since a game with a Trick Order may name no other
+trump or winner on a trick round. The standard
+library's `MustFollowSuit` still reads the printed suit, so such a game
+writes its own follow `rule` over `follows_lead(card, trick_pile)`, the
+winner's own test of whether a card follows the lead. The answers are facts
+about a card that every seat can derive, so they read only the game's own
+`state { }` block: a trump suit kept in a phase's `state { }` block is
+refused, and the refusal says where to declare it. Here the queens and the
+diamonds are trumps:
+
+```cardlang
+game QueensTrump {
+
+  players: 4
+  max_length: 100
+
+  cards: standard52
+  ranking: aces high
+
+  zones {
+    deck         : Deck
+    hand[player] : Hand<player>
+    trick_pile   : TrickPile
+    won[player]  : PlayerPile<player>
+  }
+
+  state {
+    tricks[player] : Integer = 0
+  }
+
+  phase play {
+    active_rules: [MustFollowClass]
+    legal_moves:  [play_to_trick]
+    state {
+      leader : Player = 0
+    }
+
+    shuffle deck
+    deal 13 cards from deck to each hand
+    repeat until (all players where hand[player] is empty) {
+      round play_to_trick from leader over all players source hand into trick_pile
+            winner highest_by_trick_order
+      move all cards from trick_pile to won[winner]
+      tricks[winner] += 1
+      leader := winner
+    }
+  }
+
+  winner: highest tricks
+}
+
+function is_trump(card : Card) = card.rank is Q or card.suit is diamonds
+function card_strength(card : Card) = if card.rank is Q then 100 else rank_value(card)
+
+rule MustFollowClass {
+  constrains: play_to_trick
+  applies_when: state.led_suit is not none
+  demands: cards in hand where follows_lead(card, trick_pile)
+  if_impossible: hand
+}
+```
+
+The queen of clubs is a trump, so it does not follow a club lead: a seat
+holding it and another club must play a club, where `MustFollowSuit` would
+offer the queen among the clubs. French Tarot's `MustFollowEffectiveSuit`
+(`docs/games/french-tarot.cardlang`) is the same game rule, and Doppelkopf
+(`docs/games/doppelkopf.cardlang`) asks `follows_lead` in a trick it plays
+without a trick round. The Trick Order, its defaults and what an answer may
+read are [decisions.md](decisions.md), "Trick Order".
 
 Two facts about card selection are worth knowing before you write a discard,
 because both shape the game tree you get:
@@ -605,7 +754,10 @@ with the hand. `cardlang demo` is where that shows: `--decisions` numbers a
 playout's decisions, and `--info-state <seat> --at <n>` prints the state at
 each of them. One hand with chip-delta returns is a cash game's
 OpenSpiel-usable form; reach for the Hand Loop when the run of hands is the
-game being played, not to give a hand somewhere to stop.
+game being played, not to give a hand somewhere to stop. The loop is a
+`phase ... repeat until`, and a game played for a set number of hands counts
+them in a state variable its `after_each` advances and its `repeat until`
+reads, as Doppelkopf's `hands_played` does (`docs/games/doppelkopf.cardlang`).
 
 ## Where the language cannot go yet
 
