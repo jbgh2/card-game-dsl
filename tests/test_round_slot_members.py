@@ -2,12 +2,15 @@
 
 property:        a trick round whose `winner` or `early` names a word the
                  language does not have is refused at the round, with the
-                 slot's code, and the refusal names every member the slot
-                 takes, each with a parenthetical saying what it is for;
-                 the Near Misses of a slip stay offered beside the list. A
-                 climbing round's `combinations` or `follows` naming a word
-                 the language does not have is refused at the round, with
-                 the slot's code, and a `follows` beside a registered engine
+                 slot's code, and the refusal names exactly the members the
+                 slot takes, each with a parenthetical saying what it is for;
+                 the Near Misses of a slip stay offered beside the list.
+                 Every word a purpose backticks is a name its owner knows,
+                 and a winner written with the forms its purpose gives,
+                 where they go, reaches a game that checks. A climbing
+                 round's `combinations` or `follows` naming a word the
+                 language does not have is refused at the round, with the
+                 slot's code, and a `follows` beside a registered engine
                  names the engine's own follows query.
 domain:          every (round node, field) key of `_ROUND_QUERY_REGISTRIES`,
                  each crossed with the presence of a Trick Order where the
@@ -25,8 +28,22 @@ domain:          every (round node, field) key of `_ROUND_QUERY_REGISTRIES`,
                  refusal should name is issue #1163. The move type a round
                  form runs is told by its own refusal
                  (tests/test_construct_combination_validity.py::test_rejects_a_trick_round_naming_another_move_type).
+                 Each trick slot is crossed with its author as well: the
+                 round written in a move type a family library defines
+                 (the library host of tests/test_library_round_slot_primitives.py)
+                 is told the same list, at the library's span. That list
+                 speaks to a game's author, and what a library's author
+                 should be told instead is issue #1166; the cell holds the
+                 list as delivered. The purposes' words cross with their
+                 owners: a backticked bare name, a backticked form, and
+                 each winner's forms written into the issue's witness and
+                 into Hearts, the hosts with no Trick Order.
 registry:        slots: `cardlang.resolve._ROUND_QUERY_REGISTRIES`; Trick
                  Order presence: `cardlang.kernel_contracts.has_trick_order`;
+                 the names a purpose may backtick: the Kernel Definition
+                 Contracts (`cardlang.kernel_contracts.KERNEL_CONTRACT_NAMES`),
+                 the round slots' members, and the keywords of the compiled
+                 grammar's `round_stmt` (`cardlang.parse._parser`);
                  climb engines: `cardlang.builtins.functions.PRIMITIVE_CLIMB_ENGINES`;
                  hosts: `docs/games/*.cardlang`, one table keyed by slot and
                  pinned to the slot axis.
@@ -34,15 +51,33 @@ held by:         Unrepresentable for a member's purpose: a trick slot's
                  names derive from its table of purposes
                  (`cardlang.builtins.functions.TRICK_WINNER_PURPOSES`,
                  `cardlang.builtins.functions.PRIMITIVE_EARLY_PREDICATE_PURPOSES`),
-                 so no member exists without one. Derived and Pinned for the
-                 list: the refusal builds it from those tables, and each cell
-                 reads the members from the registry the resolver checks the
-                 slot against, so a list written by hand, or a member
-                 reaching the registry by another route, reddens its cell.
+                 so no member exists without one, and the tables are
+                 read-only mappings, so no code after import can add a
+                 purpose the name sets lack or drop one they hold. A single
+                 owner for the Trick Order remedy: the purpose and the
+                 refusals read one wording
+                 (`cardlang.kernel_contracts.ANSWER_IS_TRUMP`). Derived and
+                 Pinned for the list: the refusal builds it from those
+                 tables, and each cell parses the names it lists and
+                 compares them with the registry the resolver checks the
+                 slot against, so a list written by hand, a list built from
+                 another slot's table, or a member reaching the registry by
+                 another route, reddens its cell. Pinned for the purposes'
+                 words, by the name pin and by executing every form.
+red under:       each born-green pin carries its witness in its own
+                 docstring; every witness there was planted in the code and
+                 replayed on the final tree of PR #1164 (2026-12-11).
 does not prove:  that a purpose is true of its member's runtime behaviour;
                  the purposes are prose, read by review against the
                  winners' bodies (tests/test_trump_slot_class.py executes
-                 those).
+                 those). Nor the prose outside a purpose's backticks. Nor
+                 where a form goes: `_written` puts a round clause after the
+                 winner and a function after the game's closing brace,
+                 which the Trick Order purpose says in words the grid does
+                 not read. Nor every value a placeholder stands for: each is
+                 written once (`_PLACEHOLDERS`), and of two forms defining
+                 one function only the first is written. Nor a remedy in a
+                 game that has a Trick Order, nor in a library (issue #1166).
 """
 
 from __future__ import annotations
@@ -520,12 +555,12 @@ def test_a_winner_written_as_its_purpose_says_checks(host: str, member: str) -> 
     written where they go, checks: at once, or after the one refusal a
     `trump` clause the host already held draws, which names dropping it.
 
-    red under: the refusal of a round `trump` clause beside `is_trump`
-    (`_check_trick_order_partition`) no longer saying `drop the clause` (the
-    witness host's Trick Order cell); the refusal of a `trump` clause on a
-    winner that reads none (`_validate_refs`, `HAS_NO_EFFECT`) no longer
-    saying `drop it` (the witness host's `highest_of_led_suit` cell); or the
-    trump winner's purpose giving no `trump <suit>` form (the Hearts cell).
+    red under: `drop the clause` cut from the refusal of a round `trump`
+    clause beside `is_trump` (`_check_trick_order_partition`; the witness
+    host's Trick Order cell); `drop it, or` cut from the refusal of a `trump`
+    clause on a winner that reads none (`_validate_refs`, `HAS_NO_EFFECT`;
+    the witness host's `highest_of_led_suit` cell); or `trump <suit>`
+    misspelled in the trump winner's purpose (both hosts' trump cells).
     """
     source, current = _REMEDY_HOSTS[host]
     assert current in source
