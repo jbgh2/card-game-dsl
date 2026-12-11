@@ -24,7 +24,7 @@ domain:          every (round node, field) key of `_ROUND_QUERY_REGISTRIES`,
                  coded, located refusal and not to a list; which words that
                  refusal should name is issue #TBD. The move type a round
                  form runs is told by its own refusal
-                 (tests/test_round_resolve.py).
+                 (tests/test_construct_combination_validity.py::test_rejects_a_trick_round_naming_another_move_type).
 registry:        slots: `cardlang.resolve._ROUND_QUERY_REGISTRIES`; Trick
                  Order presence: `cardlang.kernel_contracts.has_trick_order`;
                  climb engines: `cardlang.builtins.functions.PRIMITIVE_CLIMB_ENGINES`;
