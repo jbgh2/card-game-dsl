@@ -40,6 +40,7 @@ class Code(Enum):
     # --- the text and the files -------------------------------------------
     SYNTAX_ERROR = ("syntax-error", "the text does not read as the language; fix it where the message points")
     MISSPELLED_KEYWORD = ("misspelled-keyword", "a word nearly spells a keyword the language expects there; write the keyword")
+    CLAUSE_OUT_OF_PLACE = ("clause-out-of-place", "a clause stands where its construct takes another; write the clauses in the sequence the message gives")
     WRONG_SPELLING = ("wrong-spelling", "the language spells this construct another way; write the spelling the message gives")
     ONE_GAME_PER_FILE = ("one-game-per-file", "a source holds exactly one `game { }` block; add it, or move the others to their own files")
     ONE_FENCED_BLOCK = ("one-fenced-block", "a Markdown game file holds its game in exactly one fenced block")

@@ -1,0 +1,25 @@
+// Guard: parse.py's clause-sequence sentence, where a clause is left out. A
+// trick round written without its `source ... into ...` is refused at
+// `winner`, and told the sequence, which names the clause due before it.
+game SyntaxClauseLeftOut {
+  players: 2
+  max_length: 40
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck             : Deck
+    hand[player]     : Hand<player>
+    trick_pile       : TrickPile
+    captured[player] : PlayerPile<player>
+  }
+  state { active[player] : Boolean = true }
+  phase play {
+    legal_moves: [play_to_trick]
+    shuffle deck
+    deal 3 cards from deck to each hand
+    round play_to_trick from 0 over players where active[player]
+          winner highest_of_led_suit
+    move all cards from trick_pile to captured[winner]
+  }
+  winner: highest active
+}

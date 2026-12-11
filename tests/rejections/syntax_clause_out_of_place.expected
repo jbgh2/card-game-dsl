@@ -1,0 +1,1 @@
+syntax_clause_out_of_place.cardlang:16:20: error: syntax error: unexpected `until`; `turns` is written `turns ... from ... over ... until ... [again ...] { ... }` (a clause in `[ ]` may be left out), so `over ...` comes before `until`
