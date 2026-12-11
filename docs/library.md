@@ -321,8 +321,8 @@ slot (a name's home is its classification, never its syntactic position):
   takes no `trump` clause — the game's `is_trump` is the trump.
 
 A `winner` naming none of these is refused, and the refusal names every
-winner the slot takes, each with what it is for and what the game writes
-to use it.
+winner the slot takes, each with what it is for and, where a winner needs
+more than its name, what the game writes.
 
 **The two vocabularies do not mix.** A game declaring a Trick Order names
 `highest_by_trick_order` and nothing else: every other winner here, a

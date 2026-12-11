@@ -52,8 +52,10 @@ held by:         Unrepresentable for a member's purpose: a trick slot's
                  (`cardlang.builtins.functions.TRICK_WINNER_PURPOSES`,
                  `cardlang.builtins.functions.PRIMITIVE_EARLY_PREDICATE_PURPOSES`),
                  so no member exists without one, and the tables are
-                 read-only mappings, so no code after import can add a
-                 purpose the name sets lack or drop one they hold. A single
+                 read-only mappings (`Mapping` to the type checker, a
+                 `MappingProxyType` at runtime), so no code after import
+                 adds a purpose the name sets lack, or drops one they hold,
+                 in place; rebinding the module attribute is not covered. A single
                  owner for the Trick Order remedy: the purpose and the
                  refusals read one wording
                  (`cardlang.kernel_contracts.ANSWER_IS_TRUMP`). Derived and
@@ -66,7 +68,10 @@ held by:         Unrepresentable for a member's purpose: a trick slot's
                  words, by the name pin and by executing every form.
 red under:       each born-green pin carries its witness in its own
                  docstring; every witness there was planted in the code and
-                 replayed on the final tree of PR #1164 (2026-12-11).
+                 replayed on the final tree of PR #1164 (2026-12-11). The
+                 read-only tables: an item assigned into
+                 `TRICK_WINNER_PURPOSES` is refused by strict mypy and
+                 raises `TypeError` at runtime.
 does not prove:  that a purpose is true of its member's runtime behaviour;
                  the purposes are prose, read by review against the
                  winners' bodies (tests/test_trump_slot_class.py executes

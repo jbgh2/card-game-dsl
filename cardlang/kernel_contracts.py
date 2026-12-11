@@ -29,13 +29,14 @@ Assumes:      a parsed `Game` whose `functions` hold every answer, lowered or
 Establishes:  ONE statement of each contract's name, parameter and result,
               and of which rows default; ONE reference order for the Trick
               Order rows (`TRICK_ORDER_CONTRACTS`); ONE presence question,
-              `answer`, from which `has_trick_order` derives; and ONE wording
-              of what a game writes to answer the key row
-              (`ANSWER_IS_TRUMP`), read by the resolver's refusals and by the
-              trick winners' purposes in `cardlang.builtins.functions`, which
-              may import this module and not the resolver.
+              `answer`, from which `has_trick_order` derives; and the
+              wording of what a game writes to answer the key row
+              (`ANSWER_IS_TRUMP`) that the resolver's refusals and the trick
+              winners' purposes in `cardlang.builtins.functions` read, here
+              because that module may import this one and not the resolver
+              (a single owner for those readers; the parser's and the type
+              checker's refusals word their own remedies).
 Now illegal:  a contract signature stated anywhere but its row here; a
-              second wording of how a game answers `is_trump`; a
               consumer deciding whether a game answers a contract by scanning
               `game.functions` itself; a contract name in any native registry
               (`BUILTIN_CALL_FUNCS`, `CALL_SIGS`, `VALUE_NAMES`,
