@@ -3,8 +3,9 @@ relabelling, and the differential over them.
 
 Known-positive controls come first, because a differential that always says
 "diverges" would pass every reduced-game test: a file agrees with itself
-under other seeds, and with a copy whose zones are renamed and whose layout
-is redone. Then the files it must refuse: a reduced deal, a different
+under other seeds, with a copy whose zones are renamed and whose layout is
+redone, and with a copy that asks one choice as two decisions whose
+candidates multiply to the one's. Then the files it must refuse: a reduced deal, a different
 variant, and hands made public, the last being the fact the language exists
 to derive.
 
@@ -18,6 +19,12 @@ property:        a playout walks each observation event a seat is shown at
                  choice is the count `_known_identities` takes from scratch.
                  A playout the rules refuse is recorded in the words
                  `cardlang demo` prints for that refusal, after its seed.
+                 `choice_bits` does not see how a choice is cut into
+                 decisions: decisions whose candidate counts multiply to one
+                 decision's count add its bits to the last bit, and the
+                 differential agrees on the two files; a forced pick adds
+                 none; `move chosen N cards` adds what N single-card moves
+                 add.
 domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  a hand and named as they land face up) and of Go Fish, on
                  several seeds; and a hand-built pair of views in which a
@@ -29,10 +36,21 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  seeds, by value. The play refusal of a green file, once
                  per class `extract` records (`PLAY_REFUSALS`, pinned equal
                  to the classes `_as_the_command_line_prints` takes), and
-                 its record printed to a Latin-1 stream.
+                 its record printed to a Latin-1 stream. The cuts in
+                 `FACTORED`, six as two then three and fifteen as three then
+                 five (a pair whose base-2 logs, summed in floating point,
+                 miss log2(15)), by value on several seeds, and the first
+                 through `compare`; two of three cards shown in one move and
+                 in two, by value; `REDUCED`, every decision of which is
+                 forced, with the pools it reached recorded so the pin cannot
+                 pass on a playout that reached none.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
-                 refusal. These pins witness them.
+                 refusal. Integer arithmetic for `choice_bits`: the product of
+                 the candidate counts is exact and its log is taken once.
+                 `PlayoutFacts`, the single owner `PLAYOUT_FACTS` is derived
+                 from, for every fact extracted being compared. These pins
+                 witness them.
 does not prove:  that a playout's whole cost is linear: `derive` copies the
                  seat's log at each choice. The from-scratch comparison
                  shares the seat's names and helpers with the walk, so it
@@ -43,7 +61,24 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  handed, and a log one event short moves no pinned value.
                  A refusal class `extract` does not catch is recorded as a
                  crash, and one that is the engine's own as the game's
-                 (issue #1155).
+                 (issue #1155). That `known_at_choice` is blind to a cut: it
+                 is a mean over decisions, so a choice asked as two weighs
+                 the knowledge at that choice twice. Seat 0 choosing 0..5
+                 knowing one card, then each of two seats showing one of two
+                 cards, averages (1 + 2 + 2) / 3 per playout; with 0..5
+                 asked as 0..1 then 0..2, (1 + 1 + 2 + 2) / 4, and the
+                 differential diverges. Nor a cut whose later candidates
+                 depend on the earlier ones, which changes the playouts
+                 themselves; nor a `where jointly` decision, which offers
+                 each set of cards once rather than each order of it,
+                 against `move chosen N cards` picking the same sets. A
+                 pool's candidates are counted, not its distinct
+                 candidates: a two-deck pool holding two equal cards counts
+                 both, and counting distinct candidates leaves every pin
+                 green. Nor that `choice_bits`
+                 refutes every removed rule a count of decisions refuted:
+                 the reduced-copy and seven-card pins diverge on it, and the
+                 rest is the preregistration's measurement.
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  (every event is walked again at each later choice), and
                  adding a seat's zone cards to `_SeatKnowledge.named`
@@ -53,13 +88,23 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  grown-log pin by value. Handing a seat no names reddens the
                  Go Fish pin alone. The refusal pin is red under formatting
                  either class by its name and message, and the Latin-1 pin
-                 under printing the record unescaped.
+                 under printing the record unescaped. Counting decisions
+                 instead of bits reddens the factored pair through
+                 `compare`, both `FACTORED` pins, the one-move pin and the
+                 work pin's value. Summing each decision's log2 in floating
+                 point reddens the fifteen pin and the work pin and leaves
+                 the six pin green. Counting a forced pick as a choice of two
+                 reddens the forced-pick pin and the reduced-copy pin. One
+                 count per Chooser call, or the call's whole pool at each of
+                 its decisions, reddens the one-move pin alone. Leaving
+                 `choice_bits` out of `compare` reddens the reduced-copy pin
+                 and the seven-card Go Fish pin.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
-from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -68,7 +113,6 @@ import pytest
 from .. import author_facts
 from ..author_check import repo_root
 from ..author_facts import (
-    PLAYOUT_FACTS,
     DifferentialVerdict,
     FactsRecord,
     FactsRunner,
@@ -146,14 +190,50 @@ game PickTwo {
 """
 
 
+#: Each game asked as one decision, as two whose candidate counts multiply to
+#: the one's, and that count. Fifteen as three then five is a pair whose
+#: base-2 logs, summed in floating point, are not log2(15).
+FACTORED = {
+    "6 = 2 x 3": (PICK_ONE, PICK_TWO, 6),
+    "15 = 3 x 5": (
+        PICK_ONE.replace("in 0 .. 5", "in 0 .. 14"),
+        PICK_TWO.replace("in 0 .. 2", "in 0 .. 4")
+        .replace("in 0 .. 1", "in 0 .. 2")
+        .replace("3 * high", "5 * high"),
+        15,
+    ),
+}
+
+_THREE_CARDS = HIGH_CARD.replace("deal 2 cards", "deal 3 cards")
+
+#: HighCard dealing three and showing two: in one move, and in two moves of
+#: one card each. The same game.
+TWO_AT_ONCE = _THREE_CARDS.replace("move chosen 1 card", "move chosen 2 cards")
+TWO_ONE_BY_ONE = _THREE_CARDS.replace(_SHOW_ONE, _SHOW_ONE * 2)
+
+
 def _write(tmp_path: Path, name: str, text: str) -> Path:
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
     return path
 
 
-def test_the_registry_is_the_record() -> None:
-    assert tuple(f.name for f in fields(PlayoutFacts) if f.name != "seed") == PLAYOUT_FACTS
+def _pool_sizes(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The candidate count of every decision a playout makes from here on."""
+    from cardlang.runtime import chooser
+
+    sizes: list[int] = []
+    walk = chooser.sequential_decisions
+
+    def counting(player: int, candidates: list[Any], n: int, decide: Any) -> list[Any]:
+        def deciding(actor: int, pool: list[Any]) -> Any:
+            sizes.append(len(pool))
+            return decide(actor, pool)
+
+        return walk(player, candidates, n, deciding)
+
+    monkeypatch.setattr(chooser, "sequential_decisions", counting)
+    return sizes
 
 
 def test_ks_on_identical_and_disjoint_samples() -> None:
@@ -184,7 +264,7 @@ def test_a_reduced_copy_diverges(tmp_path: Path) -> None:
     assert reduced.status is FactsStatus.OK, reduced.detail
     result = compare(ref, reduced)
     assert result.verdict is DifferentialVerdict.DIVERGES
-    assert {c.fact for c in result.comparisons if not c.agrees} >= {"choices"}
+    assert {c.fact for c in result.comparisons if not c.agrees} >= {"choice_bits"}
 
 
 def test_a_choice_asked_as_two_factored_questions_agrees(tmp_path: Path) -> None:
@@ -193,6 +273,35 @@ def test_a_choice_asked_as_two_factored_questions_agrees(tmp_path: Path) -> None
     assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
     result = compare(one, two)
     assert result.verdict is DifferentialVerdict.AGREES, [c for c in result.comparisons if not c.agrees]
+
+
+@pytest.mark.parametrize("pair", sorted(FACTORED))
+def test_a_factored_choice_adds_the_bits_of_the_whole_to_the_last_bit(
+    tmp_path: Path, pair: str
+) -> None:
+    whole, cut, options = FACTORED[pair]
+    for text in (whole, cut):
+        record = extract(_write(tmp_path, "g.cardlang", text), playouts=5, seed_start=0)
+        assert record.status is FactsStatus.OK, record.detail
+        assert {p.choice_bits for p in record.playouts} == {math.log2(options)}
+
+
+def test_cards_chosen_in_one_move_add_the_bits_of_one_move_each(tmp_path: Path) -> None:
+    for text in (TWO_AT_ONCE, TWO_ONE_BY_ONE):
+        record = extract(_write(tmp_path, "g.cardlang", text), playouts=5, seed_start=0)
+        assert record.status is FactsStatus.OK, record.detail
+        # Each seat picks two of three in order: three, then two.
+        assert {p.choice_bits for p in record.playouts} == {math.log2((3 * 2) ** 2)}
+
+
+def test_a_forced_pick_adds_no_bits(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from cardlang.pipeline import check_source
+
+    game = check_source(_write(tmp_path, "g.cardlang", REDUCED))
+    pools = _pool_sizes(monkeypatch)
+    bits = [_playout(game, seed).choice_bits for seed in range(3)]
+    assert pools and set(pools) == {1}
+    assert bits == [0.0] * 3
 
 
 @pytest.fixture(scope="module")
@@ -208,7 +317,7 @@ def test_go_fish_agrees_with_itself_under_other_seeds(go_fish_reference: FactsRe
 @pytest.mark.parametrize(
     ("old", "new", "fact"),
     [
-        ("deal 5 cards from deck to each hand", "deal 7 cards from deck to each hand", "choices"),
+        ("deal 5 cards from deck to each hand", "deal 7 cards from deck to each hand", "choice_bits"),
         ("hand[player] : Hand<player> ", "hand[player] : PublicHand<player> ", "known_at_choice"),
     ],
     ids=["seven-card deal", "hands made public"],
@@ -242,7 +351,7 @@ def test_the_subprocess_reports_a_crash_and_a_hang(tmp_path: Path) -> None:
 
 def test_a_reference_without_facts_compares_nothing() -> None:
     nothing = FactsRecord(FactsStatus.CRASHED, detail="boom")
-    some = FactsRecord(FactsStatus.OK, 2, "standard52", (PlayoutFacts(0, 1, 0, 1, 2.0),))
+    some = FactsRecord(FactsStatus.OK, 2, "standard52", (PlayoutFacts(0, 1.0, 0, 1, 2.0),))
     assert compare(nothing, some).verdict is DifferentialVerdict.NOT_COMPARABLE
 
 
@@ -292,7 +401,8 @@ def test_a_playout_reads_each_observation_once(
     monkeypatch.setattr(infostate, "derive", holding)
     game = check_source(_write(tmp_path, "g.cardlang", SEQUENTIAL))
     facts = _playout(game, 0)
-    assert facts.choices == 8
+    # Each seat shows four of five cards one at a time: 5 x 4 x 3 x 2 apiece.
+    assert facts.choice_bits == math.log2(120 * 120)
     assert sum(at_last_choice.values()) > 0
     assert spelled[0] == sum(at_last_choice.values())
 
@@ -316,8 +426,10 @@ def test_the_count_at_every_choice_is_the_count_from_scratch(
         return count
 
     monkeypatch.setattr(knowledge, "known", checked)
-    choices = sum(_playout(game, seed).choices for seed in range(5))
-    assert compared[0] == choices > 0
+    pools = _pool_sizes(monkeypatch)
+    for seed in range(5):
+        _playout(game, seed)
+    assert compared[0] == sum(size >= 2 for size in pools) > 0
 
 
 def test_go_fish_knowledge_is_held_by_value() -> None:
