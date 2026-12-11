@@ -3634,7 +3634,15 @@ def _clause_sentence(exc: UnexpectedInput, text: str, pos: int, parser: Lark) ->
     stated = f"`{' '.join(lead)}` is written {sequence}{gloss}"
     if verb == "once":
         return _ClauseSentence(stated, spelled, "")
-    return _ClauseSentence(stated, "", f"so `{spelled}` comes before `{word}`")
+    # Where every clause the word begins stands before the one owed in the
+    # sequence just printed, "comes before" would read as contradicting it.
+    behind = all(
+        (places := [i for i in forms[key].stops if forms[key].first_word(i) == word])
+        and all(i < tail[1] for i in places)
+        for key, tail in zip(keys, tails)
+    )
+    closing = f"is due where this `{word}` stands" if behind else f"comes before `{word}`"
+    return _ClauseSentence(stated, "", f"so `{spelled}` {closing}")
 
 
 def _clause_tail(
