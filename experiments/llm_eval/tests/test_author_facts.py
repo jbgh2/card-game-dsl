@@ -23,7 +23,9 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  several seeds; and a hand-built pair of views in which a
                  card leaves the seat's zones with no event naming it, which
                  neither game above shows: each names every card a seat
-                 holds in that seat's log. The play refusal of a green file.
+                 holds in that seat's log; a hand-built log that grows
+                 between choices, by no event and by two, with nothing in
+                 the seat's zones. The play refusal of a green file.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
                  refusal. These pins witness them.
@@ -36,8 +38,9 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  adding a seat's zone cards to `_SeatKnowledge.named`
                  reddens the hand-built pin (a card that left the hand
                  unnamed stays counted); the playout pins stay green under
-                 it. The refusal pin is red under formatting the refusal by
-                 its class name and message.
+                 it. Walking a log from one event past `read` reddens the
+                 grown-log pin by value. The refusal pin is red under
+                 formatting the refusal by its class name and message.
 """
 
 from __future__ import annotations
@@ -268,6 +271,23 @@ def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:
         _known_identities(holding, names),
         _known_identities(emptied, names),
     ] == [1, 0]
+
+
+def test_a_card_named_after_a_choice_is_counted_at_the_next() -> None:
+    from cardlang.openspiel.infostate import SeatView
+    from cardlang.runtime.observe import MovementEvent
+
+    names = frozenset({"A\u2660", "2\u2665", "5\u2663"})
+    log = (
+        MovementEvent("hand[1]", 1, "trick", ("5\u2663",)),
+        MovementEvent("hand[2]", 2, "trick", ("A\u2660",)),
+        MovementEvent("hand[3]", 3, "trick", ("2\u2665",)),
+    )
+    views = [SeatView(player=0, zones=(), state=(), obs_log=log[:shown]) for shown in (1, 1, 3)]
+    seat = author_facts._SeatKnowledge(names)
+    assert [seat.known(view) for view in views] == [
+        _known_identities(view, names) for view in views
+    ] == [1, 1, 3]
 
 
 def test_a_play_refusal_reads_as_the_command_line_prints_it(
