@@ -49,6 +49,7 @@ Now illegal:  a round
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from cardlang.diagnostic_codes import Code
 from cardlang.ast import nodes as n
@@ -625,7 +626,7 @@ def _check_board_call(nd: n.Call, game: n.Game, bag: DiagnosticBag) -> None:
             _tell_board_refusal(exc, game.board.family, nd.span, bag)
 
 
-def _with_purposes(purposes: dict[str, str]) -> str:
+def _with_purposes(purposes: Mapping[str, str]) -> str:
     """Every name a round slot takes, each with what it is for."""
     return listed([f"`{name}` ({purpose})" for name, purpose in purposes.items()])
 

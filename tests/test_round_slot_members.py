@@ -451,17 +451,8 @@ def _written(source: str, winner: str, forms: list[str]) -> str:
     return source
 
 
-_RED_NAME = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="`function is_trump` does not parse (issue #1150)"
-)
-
 _TABLES = [
-    pytest.param(
-        member,
-        purpose,
-        id=f"{key[1]}-{member}",
-        marks=_RED_NAME if member == "highest_by_trick_order" else (),
-    )
+    pytest.param(member, purpose, id=f"{key[1]}-{member}")
     for key, table in _PURPOSES.items()
     for member, purpose in table.items()
 ]
@@ -495,20 +486,8 @@ def test_every_word_a_purpose_backticks_is_a_name_its_owner_knows(
         assert not re.search(r"<[^>]*>|…", written), (member, span)
 
 
-_RED_FORM = pytest.mark.xfail(
-    strict=True, raises=DiagnosticError, reason="`function is_trump` does not parse (issue #1150)"
-)
-_RED_STEP = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="`function is_trump` does not parse (issue #1150)"
-)
-
-
 @pytest.mark.parametrize(
-    ("member", "purpose"),
-    [
-        pytest.param(m, p, id=m, marks=_RED_FORM if m == "highest_by_trick_order" else ())
-        for m, p in TRICK_WINNER_PURPOSES.items()
-    ],
+    ("member", "purpose"), [pytest.param(m, p, id=m) for m, p in TRICK_WINNER_PURPOSES.items()]
 )
 def test_every_form_a_winners_purpose_gives_is_accepted(member: str, purpose: str) -> None:
     """Each form typed as the purpose gives it, where it goes, beside the
@@ -534,13 +513,7 @@ _REMEDY_HOSTS: dict[str, tuple[str, str]] = {
 }
 
 
-@pytest.mark.parametrize(
-    "member",
-    [
-        pytest.param(m, id=m, marks=_RED_STEP if m == "highest_by_trick_order" else ())
-        for m in TRICK_WINNER_PURPOSES
-    ],
-)
+@pytest.mark.parametrize("member", [pytest.param(m, id=m) for m in TRICK_WINNER_PURPOSES])
 @pytest.mark.parametrize("host", sorted(_REMEDY_HOSTS))
 def test_a_winner_written_as_its_purpose_says_checks(host: str, member: str) -> None:
     """The host's winner replaced by `member`, and the forms its purpose gives

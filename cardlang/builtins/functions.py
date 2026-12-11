@@ -16,7 +16,11 @@ Nothing here is the **[[stdlib]]**, which is the layer written in the language
 from __future__ import annotations
 
 import typing
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Literal
+
+from cardlang import kernel_contracts as K
 
 # Value callbacks referenced by bare name (a `round`'s `winner` callback):
 #
@@ -44,37 +48,37 @@ from typing import Literal
 # forced the finer cut, because one name would otherwise have sat in both
 # halves. Both sets validate the winner slot through their union below.
 #
-# Each home is a table of its winners and what each is for, told to a
-# designer whose `winner` names none of them; the name sets derive from the
-# tables, so a winner has its purpose wherever it has a name.
-BUILTIN_TRICK_WINNER_PURPOSES: dict[str, str] = {
+# Each home is a read-only table of its winners and what each is for, told
+# to a designer whose `winner` names none of them; the name sets derive from
+# the tables, so a winner has its purpose wherever it has a name.
+BUILTIN_TRICK_WINNER_PURPOSES: Mapping[str, str] = MappingProxyType({
     "highest_of_led_suit": "the highest card of the suit led takes the trick; no trumps",
     "highest_trump_or_led_suit": (
         "the highest trump takes the trick, else the highest card of the suit "
         "led; write the trump suit on the round, `trump <suit>`"
     ),
     "highest_by_trick_order": (
-        "the game's own Trick Order decides: write `function is_trump`, and "
-        "`follow_class` or `card_strength` where a card follows or ranks other "
-        "than by its printed suit and rank"
+        f"the game's own Trick Order decides; after the game's closing brace, "
+        f"{K.ANSWER_IS_TRUMP}; and answer `follow_class` or `card_strength` the "
+        f"same way where a card follows or ranks other than by its printed suit "
+        f"and rank"
     ),
-}
+})
 BUILTIN_TRICK_WINNERS: frozenset[str] = frozenset(BUILTIN_TRICK_WINNER_PURPOSES)
-# EMPTY, and kept: the last member (`tarot_trick_winner`) retired with issue
-# #250 PR 5, so no corpus game names a game-local trick winner any more. The
-# set stays because the SPLIT is the classification rule above, not a count —
+# EMPTY, and kept: no corpus game names a game-local trick winner. The table
+# stays because the SPLIT is the classification rule above, not a count —
 # the winner slot's namespace is a union of two homes, and collapsing it to
 # one would say a winner can only ever be generic, which is the opposite of
 # what the rule says. A game whose winner genuinely cannot be spelled by a
-# declaration files here.
-PRIMITIVE_TRICK_WINNER_PURPOSES: dict[str, str] = {}
+# declaration files here, with its purpose.
+PRIMITIVE_TRICK_WINNER_PURPOSES: Mapping[str, str] = MappingProxyType({})
 PRIMITIVE_TRICK_WINNERS: frozenset[str] = frozenset(PRIMITIVE_TRICK_WINNER_PURPOSES)
 # The winner slot's namespace: what a `round … winner <name>` may name.
 TRICK_WINNER_NAMES: frozenset[str] = BUILTIN_TRICK_WINNERS | PRIMITIVE_TRICK_WINNERS
-TRICK_WINNER_PURPOSES: dict[str, str] = {
+TRICK_WINNER_PURPOSES: Mapping[str, str] = MappingProxyType({
     **BUILTIN_TRICK_WINNER_PURPOSES,
     **PRIMITIVE_TRICK_WINNER_PURPOSES,
-}
+})
 # The winners whose BODY reads the `trump` argument of the winner contract
 # above. The other half accepts the argument and ignores it (a no-trump
 # winner), so a round's `trump` clause on one of those would be accepted
@@ -109,10 +113,10 @@ VALUE_NAMES: frozenset[str] = TRICK_WINNER_NAMES
 # the runtime dispatches both through `value_function`. Sharing the dispatcher
 # is an implementation detail of the runtime, not a shared namespace.
 # Each with what it is for, told as the winners' purposes are.
-PRIMITIVE_EARLY_PREDICATE_PURPOSES: dict[str, str] = {
+PRIMITIVE_EARLY_PREDICATE_PURPOSES: Mapping[str, str] = MappingProxyType({
     # Getaway's tochoo.
     "on_play_off_led_suit": "a card played off the suit led ends the trick at once",
-}
+})
 PRIMITIVE_EARLY_PREDICATES: frozenset[str] = frozenset(PRIMITIVE_EARLY_PREDICATE_PURPOSES)
 
 # Combination-engine queries the climbing form of `round` names. Two signatures,
