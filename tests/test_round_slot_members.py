@@ -276,3 +276,87 @@ def test_a_near_miss_of_a_winner_the_game_refuses_is_not_offered() -> None:
     word = "highest_by_trick_ordr"
     refusals = _refusals(_probe_source(_WINNER, "no Trick Order", word), word)
     assert refusals[0].near_misses == ()
+
+
+# --------------------------------------------------------------------------
+# Each winner's purpose is a remedy: following it checks.
+# --------------------------------------------------------------------------
+
+# The issue's witness: a trick round whose winner names a trump.
+_WINNER_SLOT = """game WinnerSlot {
+  players: 4
+  max_length: 100
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck         : Deck
+    hand[player] : Hand<player>
+    trick_pile   : TrickPile
+  }
+  state { tricks[player] : Integer = 0 }
+  phase play {
+    shuffle deck
+    deal 5 cards from deck to each hand
+    legal_moves: [play_to_trick]
+    repeat until (all players where hand[player] is empty) {
+      round play_to_trick from 0 over all players source hand into trick_pile
+            winner highest_card_by trump spades
+      move all cards from trick_pile to deck
+      tricks[winner] += 1
+    }
+  }
+  winner: highest tricks
+}
+"""
+
+# What each winner's purpose tells a designer to write: the winner, whether
+# the round must name a trump suit, and what the game adds.
+_PURPOSE_STEPS: dict[str, tuple[bool, str]] = {
+    "highest_of_led_suit": (False, ""),
+    "highest_trump_or_led_suit": (True, ""),
+    "highest_by_trick_order": (False, "\nfunction is_trump(card : Card) = card.suit is spades\n"),
+}
+
+# Each host with no Trick Order: its round's winner text, and whether the
+# round already names a trump suit after it.
+_REMEDY_HOSTS: dict[str, tuple[str, str, bool]] = {
+    "witness": (_WINNER_SLOT, "winner highest_card_by", True),
+    "hearts": (
+        (_ROOT / "docs/games/hearts.cardlang").read_text(),
+        "winner highest_of_led_suit",
+        False,
+    ),
+}
+
+
+def test_every_winner_has_a_remedy_step() -> None:
+    """red under: a fourth winner planted in `BUILTIN_TRICK_WINNER_PURPOSES`."""
+    assert set(_PURPOSE_STEPS) == set(TRICK_WINNER_PURPOSES)
+
+
+@pytest.mark.parametrize("member", sorted(_PURPOSE_STEPS))
+@pytest.mark.parametrize("host", sorted(_REMEDY_HOSTS))
+def test_following_a_winners_purpose_checks(host: str, member: str) -> None:
+    """A designer told the winners, writing the one they need as its purpose
+    says, reaches a game that checks: at once, or after the one refusal a
+    `trump` clause the winner does not take draws, which names dropping it.
+
+    red under: the refusal of a round `trump` clause beside `is_trump`
+    (`_check_trick_order_partition`) no longer saying `drop the clause`.
+    """
+    source, current, has_trump = _REMEDY_HOSTS[host]
+    needs_trump, added = _PURPOSE_STEPS[member]
+    assert current in source
+    winner = f"winner {member}"
+    written = source.replace(
+        current, winner + (" trump spades" if needs_trump and not has_trump else ""), 1
+    ) + added
+    try:
+        check_dsl(written, source_name="remedy.cardlang")
+        return
+    except DiagnosticError as raised:
+        told = [t.diagnostic.message for t in raised.told]
+    assert len(told) == 1 and "`trump` clause" in told[0] and "drop" in told[0], told
+    dropped = written.replace(f"{winner} trump spades", winner, 1)
+    assert dropped != written
+    check_dsl(dropped, source_name="remedy.cardlang")
