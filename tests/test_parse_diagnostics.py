@@ -113,7 +113,14 @@ held by:    (f) is Derived and Pinned: the sequence a sentence names is
             is authored by a rule over the witness's clauses
             (`_clause_cells`), not captured; the cells the rule cannot see
             are authored overrides with their reason
-            (`_READ_AS_ANOTHER_SENTENCE`).
+            (`_READ_AS_ANOTHER_SENTENCE`). The nesting axis's outcomes are
+            likewise authored by rule (`_nesting_cells`): a slip the text
+            turns into another reading -- the enclosing construct's next
+            keyword being the clause the inner one owes, or a keyword
+            respelled as an infix operator (`_infix_keywords`, where the
+            cell asserts the refusal stands past the word) -- is not that
+            slip, and the cells a lexeme check withholds a true sentence
+            from are strict expected failures (`_OWED_SPELLED_INSIDE`).
             red under: lower the clause-count threshold in
             `cardlang.parse._clause_forms` from two places to one (the
             independent recount disagrees).
@@ -168,7 +175,7 @@ does not prove:  that a rendered word is the word a designer would CHOOSE. The
             enclosing rule's: `choose integer`, whose clauses may all be
             left out, is never told a sentence. A clause whose keyword is
             also an operator of its operands may make another sentence of
-            the language (`_READ_AS_ANOTHER_SENTENCE`, `_OPERATOR_KEYWORDS`).
+            the language (`_READ_AS_ANOTHER_SENTENCE`, `_infix_keywords`).
             The sentence is also withheld where the clause owed is spelled
             anywhere in the construct's text before the refusal, since the
             parser then read that keyword as a name; the check is over
@@ -1521,9 +1528,23 @@ def _parses(source: str) -> bool:
     return True
 
 
-#: Keywords that are also operators inside an operand: `hand in p(c)` is a
-#: membership, so a quantifier's `in` written for its `where` is read so.
-_OPERATOR_KEYWORDS = frozenset({"in"})
+def _infix_keywords() -> frozenset[str]:
+    """Keywords that are also infix operators inside an operand -- a keyword
+    terminal standing alone between two operands in some compiled
+    expansion. A clause keyword respelled as one of them joins the operand
+    before it (`hand in p(c)` is a membership), so the text is another
+    reading and the refusal stands past the word."""
+    parser = parse._parser()
+    operands = {str(rule.origin.name) for rule in parser.rules}
+    spelled = {str(t.name): parse._spelling(parse._render_terminal(t) or "") for t in parser.terminals}
+    return frozenset(
+        spelled[names[1]]
+        for rule in parser.rules
+        if len(names := [str(symbol.name) for symbol in rule.expansion]) == 3
+        and names[0] in operands
+        and names[2] in operands
+        and spelled.get(names[1], "") in parse._keyword_words()
+    )
 
 #: The slips of the inner construct: its last required clause left out, or
 #: that clause's keyword spelled as its first clause's; and the slip of the
@@ -1578,8 +1599,12 @@ def _nesting_cells() -> list[tuple[str, str, str, str]]:
                     respelled = texts[:due] + [f"{inner_first[0]} {operand}"] + texts[due + 1 :]
                     # A first keyword that is also an operator joins the operand
                     # before it, and the text is another reading, not this slip.
-                    told = "" if inner_first[0] in _OPERATOR_KEYWORDS else f"{lead}|{inner_first[due]}|{inner_first[0]}"
-                    cells.append((f"{name}-inner-first-for-due", at_slot(_whole(inner, respelled)), told, ""))
+                    source = at_slot(_whole(inner, respelled))
+                    told = f"{lead}|{inner_first[due]}|{inner_first[0]}"
+                    if inner_first[0] in _infix_keywords():
+                        slipped = source.index(_whole(inner, respelled)) + len(_whole(inner, respelled[:due])) + 1
+                        told = f"past|{slipped}"
+                    cells.append((f"{name}-inner-first-for-due", source, told, ""))
                 if slot > 0:
                     # The inner construct written with its required clauses only,
                     # so that where an optional one may follow, it may end here.
@@ -1631,10 +1656,15 @@ def test_a_construct_inside_another_is_told_only_what_is_true_of_it(source: str,
         parse.parse_to_tree(source, "m.cardlang")
     except DiagnosticError as exc:
         code, message = exc.diagnostic.code.slug, exc.diagnostic.message
+        refused = exc.diagnostic.span.start if exc.diagnostic.span else -1
     else:
-        code, message = "", ""
+        code, message, refused = "", "", -1
     if not told:
         assert code not in _SEQUENCE_CODES, message
+        return
+    if told.startswith("past|"):
+        assert code not in _SEQUENCE_CODES, message
+        assert refused > int(told.split("|")[1]), (refused, message)
         return
     if told == "once":
         assert code == "written-twice" and message.endswith("is written once"), message
@@ -1790,10 +1820,32 @@ def test_the_diagnostic_parser_cells_cover_every_construct_told_a_sentence() -> 
 
 def test_no_clause_renders_as_a_bare_ellipsis() -> None:
     """Every clause a sentence can name begins with a word, under both
-    parsers' tables.
+    parsers' tables: the sentence names an introducer, never a stop that is
+    only the `{` of a body, which has no clause to spell. Naming one is
+    unreachable as well as unbuilt: the `{` is the last stop of every
+    production that has one, so a word at or after the clause due is
+    never behind it -- which is why searching the stops instead of the
+    introducers for the clause owed leaves this module green.
 
     red under: in `parse._ClauseForm.clause`, render an operand-only run."""
     for parser in (parse._parser(), parse._diagnostic_parser()):
         for form in parse._clause_forms(parser).values():
             for at in form.introducers:
                 assert not form.clause(at).startswith("..."), form.clause(at)
+            for at in set(form.stops) - set(form.introducers):
+                assert form.first_word(at) == "{", form.full
+
+
+def test_the_two_parsers_tell_the_same_constructs() -> None:
+    """The enclosable set and the keyword words are read from the main
+    parser and applied to either parser's forms, so both name the same
+    constructs, spelled alike.
+
+    red under: in `parse._clause_forms`, keep the productions only the
+    Diagnostic Grammar writes (its `subset_and_reject` refusal joins)."""
+    main, composed = parse._clause_forms(), parse._clause_forms(parse._diagnostic_parser())
+    assert composed.keys() == main.keys()
+    for key, form in main.items():
+        assert (composed[key].words, composed[key].optional, composed[key].repeats) == (
+            form.words, form.optional, form.repeats
+        ), key

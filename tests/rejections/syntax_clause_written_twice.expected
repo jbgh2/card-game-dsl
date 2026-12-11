@@ -1,0 +1,1 @@
+syntax_clause_written_twice.cardlang:15:33: error: syntax error: unexpected `over`; `turns` is written `turns ... from ... over ... until ... [again ...] { ... }` (a clause in `[ ]` may be left out), and `over ...` is written once

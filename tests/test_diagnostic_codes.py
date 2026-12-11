@@ -786,6 +786,7 @@ NAME_PAIR_SITES: dict[tuple[str, str], str] = {
     ("cardlang/catalogue_pass.py", "names `"): "drop the repeat",
     ("cardlang/catalogue_pass.py", "is said twice in"): "drop the repeat",
     ("cardlang/parse.py", "a game declares one"): "drop the repeat",
+    ("cardlang/parse.py", "is written once"): "drop the repeat",
     ("cardlang/parse.py", "a library declares one `requires` block"): "drop the repeat",
     ("cardlang/parse.py", "a library declares one `state` block"): "drop the repeat",
     ("cardlang/resolve/classified_checks.py", "names the same go-again flag"): "rename one",

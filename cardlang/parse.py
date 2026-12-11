@@ -54,20 +54,29 @@ Establishes:  a syntactically valid frozen AST; every node carries a
               construct the refusal's own Earley items hold open between two
               of its clauses, or on the `{` that opens its body, is told that
               construct's clauses in the sequence its production writes
-              them, the ones some expansion leaves out bracketed, and the
-              clause due there, in place of the expectation; it is checked
-              before the
+              them, a part some expansion leaves out or repeats bracketed,
+              and only what is true of that construct whichever construct
+              the word was meant for: the required clause it still owes
+              before the word, or, for a construct no enclosing rule can
+              follow with a keyword, that the word repeats a clause already
+              written (told as `written-twice`). It is checked before the
               misspelled-keyword search, since a word spelling a clause
-              keyword exactly is that keyword. The constructs are
+              keyword exactly is that keyword, and is read from the forms of
+              the parser that refused, since the two parsers name their
+              generated parts differently. The constructs are
               ``_clause_forms``: every production of the compiled rules that
               leads with a keyword and in which a keyword follows an operand
-              at two places or more. A refusal inside an operand holds no
-              construct between clauses and is told as the parser refused
-              it; so is one past a construct that may end there, which the
-              grammar reads as what follows it, and one on a word no clause
-              of the construct begins with. Derived and Pinned, by
-              tests/test_parse_diagnostics.py's construct axis, since which
-              productions take clauses in sequence is the grammar's.
+              at two places or more; ``_enclosable_forms`` are those
+              reachable from an operand a keyword follows. A refusal inside
+              an operand holds no construct between clauses and is told as
+              the parser refused it; so is one past a construct that may end
+              there, one on a word no clause of the construct begins with,
+              one where the clause owed is spelled earlier in the
+              construct's text, and one where an enclosable construct owes
+              nothing. Derived and Pinned, by tests/test_parse_diagnostics.py's
+              construct and nesting axes, since which productions take
+              clauses in sequence, and which can be enclosed, is the
+              grammar's.
               No semantic claims —
               names carry no
               [[ref-kind]] yet (``NameRef.ref_kind`` is ``None``) and
@@ -3342,11 +3351,6 @@ def _structure(text: str, pos: int, line_offset: int) -> _Structure:
     return _Structure("balanced", "", False)
 
 
-def _is_keyword(name: str) -> bool:
-    """Whether a grammar symbol is a terminal spelling one keyword."""
-    return _spelling(_designer_word(name)) in _keyword_words()
-
-
 def _aligned(expansion: tuple[str, ...], full: tuple[str, ...]) -> tuple[int, ...] | None:
     """Where each symbol of `expansion` stands in `full`, the production's
     expansion with every optional part written; None where `expansion` is
@@ -3367,47 +3371,53 @@ def _aligned(expansion: tuple[str, ...], full: tuple[str, ...]) -> tuple[int, ..
 class _ClauseForm:
     """A construct whose clauses keywords introduce, in the sequence its
     production fixes: `full` is the production with every optional part
-    written, `introducers` the positions of `full` where a keyword follows an
-    operand, `optional` which positions some expansion leaves out, and
+    written, `words` the designer's spelling of each terminal in it (empty
+    for an operand), `introducers` the positions where a keyword follows an
+    operand, `optional` which positions some expansion leaves out, `repeats`
+    the parts a designer may write any number of times, each spelled, and
     `variants` each expansion's positions in `full`."""
 
     full: tuple[str, ...]
+    words: tuple[str, ...]
     introducers: tuple[int, ...]
     optional: tuple[bool, ...]
+    repeats: dict[int, str]
     variants: dict[tuple[str, ...], tuple[int, ...]]
 
+    def keyword(self, at: int) -> bool:
+        return self.words[at] in _keyword_words()
+
     def first_word(self, at: int) -> str:
-        return _spelling(_designer_word(self.full[at]))
+        return self.words[at]
 
     def clause(self, at: int) -> str:
         """The clause introduced at `at`, its keywords spelled and its
         operand an ellipsis."""
         words = []
-        for name in self.full[at:]:
-            if not _is_keyword(name):
+        for here in range(at, len(self.full)):
+            if not self.keyword(here):
                 break
-            words.append(_spelling(_designer_word(name)))
+            words.append(self.words[here])
         return " ".join([*words, "..."])
 
     def written(self, lead: tuple[str, ...]) -> str:
         """The whole sequence as a designer writes it, `lead` standing for
         the keywords it opens with, a clause its production lets be left out
-        in brackets."""
+        in brackets, and a part that may be written any number of times
+        bracketed as well."""
         pieces: list[str] = []
         bracketed = False
-        for at, name in enumerate(self.full):
-            if bracketed and (at in self.introducers or not self.optional[at]):
+        for at in range(len(self.full)):
+            if bracketed and (at in self.introducers or not self.optional[at] or at in self.repeats):
                 pieces[-1] += "]"
                 bracketed = False
+            if at in self.repeats:
+                pieces.append(f"[{self.repeats[at]}]")
+                continue
             if at in self.introducers and self.optional[at]:
                 pieces.append("[")
                 bracketed = True
-            if at < len(lead):
-                piece = lead[at]
-            elif _is_keyword(name):
-                piece = _spelling(_designer_word(name))
-            else:
-                piece = _spelling(_designer_word(name)) or "..."
+            piece = lead[at] if at < len(lead) else (self.words[at] or "...")
             if piece == "..." and pieces and pieces[-1].endswith("..."):
                 continue
             if pieces and pieces[-1] == "[":
@@ -3419,8 +3429,12 @@ class _ClauseForm:
         return "`" + " ".join(pieces) + "`"
 
     @property
-    def leaves_out(self) -> bool:
-        return any(self.optional[at] for at in self.introducers)
+    def gloss(self) -> str:
+        if self.repeats:
+            return " (a clause in `[ ]` may be left out or written more than once)"
+        if any(self.optional[at] for at in self.introducers):
+            return " (a clause in `[ ]` may be left out)"
+        return ""
 
     @property
     def stops(self) -> tuple[int, ...]:
@@ -3431,33 +3445,74 @@ class _ClauseForm:
             at
             for at in range(1, len(self.full))
             if at in self.introducers
-            or (self.first_word(at) == "{" and not _is_keyword(self.full[at - 1]))
+            or (self.words[at] == "{" and not self.words[at - 1])
         )
 
+    @property
+    def lead_count(self) -> int:
+        count = 0
+        while self.keyword(count):
+            count += 1
+        return count
 
-@cache
-def _clause_forms() -> dict[tuple[str, str | None], _ClauseForm]:
-    """Every construct whose clauses come in a fixed sequence, derived from
-    the grammar's compiled rules: a production that leads with a keyword and
-    in which a keyword follows an operand at two places or more. Keyed by the
-    production's rule and its alternative's name, since an alternative is a
-    production of its own; a part some of the production's expansions leave
-    out is optional. Deriving rather than listing is what lets a construct
-    added to the grammar name its own sequence."""
+
+def _parser_expansions(parser: Lark) -> dict[tuple[str, str | None], list[tuple[str, ...]]]:
     grouped: dict[tuple[str, str | None], list[tuple[str, ...]]] = {}
-    for rule in _parser().rules:
+    for rule in parser.rules:
         alias = None if rule.alias is None else str(rule.alias)
         names = tuple(str(symbol.name) for symbol in rule.expansion)
         grouped.setdefault((str(rule.origin.name), alias), []).append(names)
+    return grouped
+
+
+@cache
+def _clause_forms(parser: Lark | None = None) -> dict[tuple[str, str | None], _ClauseForm]:
+    """Every construct whose clauses come in a fixed sequence, derived from
+    a parser's compiled rules (the main parser's by default): a production
+    that leads with a keyword and in which a keyword follows an operand at
+    two places or more. Keyed by the production's rule and its
+    alternative's name, which both parsers share; the symbols inside are
+    the parser's own, since the names the parser generator gives a
+    repeated part or an inline literal differ between the two. A part some
+    of the production's expansions leave out is optional; a part written as
+    a repetition of a rule that leads with a keyword is a repeatable clause.
+    Deriving rather than listing is what lets a construct added to the
+    grammar name its own sequence. A production only the Diagnostic Grammar
+    writes is a refusal, not a construct of the language, and has no
+    sequence to tell."""
+    table = parser or _parser()
+    spelled = {str(t.name): _spelling(_render_terminal(t) or "") for t in table.terminals}
+    grouped = _parser_expansions(table)
+    by_origin: dict[str, list[tuple[str, ...]]] = {}
+    for (origin, _), expansions in grouped.items():
+        by_origin.setdefault(origin, []).extend(expansions)
+
+    def repeat_of(name: str) -> str | None:
+        expansions = set(by_origin.get(name, ()))
+        parts = {names[-1] for names in expansions}
+        if len(parts) != 1 or expansions != {(part,) for part in parts} | {(name, part) for part in parts}:
+            return None
+        (part,) = parts
+        longest = max(by_origin.get(part, [()]), key=len)
+        if not longest or spelled.get(longest[0], "") not in _keyword_words():
+            return None
+        pieces: list[str] = []
+        for symbol in longest:
+            piece = spelled.get(symbol, "") or "..."
+            if not (piece == "..." and pieces and pieces[-1] == "..."):
+                pieces.append(piece)
+        return " ".join(pieces)
+
     forms: dict[tuple[str, str | None], _ClauseForm] = {}
     for key, expansions in grouped.items():
         full = max(expansions, key=len)
-        if not full or not _is_keyword(full[0]):
+        words = tuple(spelled.get(name, "") for name in full)
+        if not full or words[0] not in _keyword_words():
             continue
         introducers = tuple(
             at
             for at in range(1, len(full))
-            if _is_keyword(full[at]) and not _is_keyword(full[at - 1])
+            if words[at] in _keyword_words() and words[at - 1] not in _keyword_words()
         )
         if len(introducers) < 2:
             continue
@@ -3466,32 +3521,74 @@ def _clause_forms() -> dict[tuple[str, str | None], _ClauseForm]:
             continue
         kept = [set(at or ()) for at in variants.values()]
         optional = tuple(not all(at in each for each in kept) for at in range(len(full)))
+        repeats = {at: part for at in range(len(full)) if (part := repeat_of(full[at])) is not None}
         forms[key] = _ClauseForm(
-            full, introducers, optional, {k: v for k, v in variants.items() if v is not None}
+            full, words, introducers, optional, repeats,
+            {k: v for k, v in variants.items() if v is not None},
         )
+    if parser is not None and parser is not _parser():
+        return {key: form for key, form in forms.items() if key in _clause_forms()}
     return forms
 
 
-def _clause_sentence(exc: UnexpectedInput, text: str, pos: int) -> str | None:
+@cache
+def _enclosable_forms() -> frozenset[tuple[str, str | None]]:
+    """The constructs that can stand where an enclosing rule writes a keyword
+    after them: every clause construct reachable from an operand that a
+    keyword follows in any rule. A word refused after such a construct may
+    be the enclosing rule's, which the parser's items do not show when the
+    construct still owes a clause, so a repeat is never claimed for it."""
+    grouped = _parser_expansions(_parser())
+    spelled = {str(t.name): _spelling(_render_terminal(t) or "") for t in _parser().terminals}
+    by_origin: dict[str, list[tuple[str, ...]]] = {}
+    for (origin, _), expansions in grouped.items():
+        by_origin.setdefault(origin, []).extend(expansions)
+    todo = [
+        names[at]
+        for each in by_origin.values()
+        for names in each
+        for at in range(len(names) - 1)
+        if names[at] in by_origin and spelled.get(names[at + 1], "") in _keyword_words()
+    ]
+    seen: set[str] = set()
+    while todo:
+        origin = todo.pop()
+        if origin not in seen:
+            seen.add(origin)
+            todo.extend(name for names in by_origin[origin] for name in names if name in by_origin)
+    return frozenset(key for key in _clause_forms() if key[0] in seen)
+
+
+@dataclass(frozen=True, slots=True)
+class _ClauseSentence:
+    """What `_clause_sentence` tells: the sequence and, where the word
+    repeats a clause already written, that clause; otherwise the clause owed
+    before the word, or before which the word's clause belongs."""
+
+    sequence: str
+    repeated: str
+    tail: str
+
+
+def _clause_sentence(exc: UnexpectedInput, text: str, pos: int, parser: Lark) -> _ClauseSentence | None:
     """What to tell a designer whose keyword stands where the construct the
-    parser holds open takes another clause.
+    parser holds open takes another clause, or None where no sentence about
+    one construct is true.
 
     The construct is the innermost one the refusal's own Earley items hold
-    between two of its clauses, an operand just read, where the word at
-    `pos` is one of its clause keywords or the `{` that opens its body. Only the parser's items say which construct
-    a failure stands in: a construct with no braces leaves nothing in the text
-    a scan of lexemes could match. A failure inside a clause's operand -- an
-    expression left unfinished -- holds no such item, and is told as the
-    parser refused it. The sentence states the sequence and the clause due
-    where the word stands, which is true whether a clause was written out of
-    its place or one before it was left out: the text before the word cannot
-    tell those apart.
+    between two of its clauses -- the item's next symbol one of the
+    construct's clause keywords or the `{` opening its body -- where the
+    word at `pos` is one of those. Only the parser's items say which
+    construct a failure stands in: a construct with no braces leaves
+    nothing in the text a scan of lexemes could match. A failure inside a
+    clause's operand holds no such item, and is told as the parser refused
+    it.
     """
     found = _WORD_RUN.match(text, pos)
     if found is None and not text.startswith("{", pos):
         return None
     word = "{" if found is None else found.group()
-    forms = _clause_forms()
+    forms = _clause_forms(parser)
     held: list[tuple[int, tuple[str, str | None], tuple[int, ...], int]] = []
     for item in getattr(exc, "considered_tokens", None) or ():
         rule = getattr(item, "rule", None)
@@ -3502,9 +3599,7 @@ def _clause_sentence(exc: UnexpectedInput, text: str, pos: int) -> str | None:
         form = forms.get(key)
         names = tuple(str(symbol.name) for symbol in rule.expansion)
         at = None if form is None else form.variants.get(names)
-        if form is None or at is None or not 0 < ptr < len(names):
-            continue
-        if _is_keyword(names[ptr - 1]):
+        if form is None or at is None or not 0 < ptr < len(names) or at[ptr] not in form.stops:
             continue
         if word not in {form.first_word(i) for i in form.stops}:
             continue
@@ -3518,63 +3613,61 @@ def _clause_sentence(exc: UnexpectedInput, text: str, pos: int) -> str | None:
         str(token.value) for token in _scan(text).tokens if start <= (token.start_pos or 0) < pos
     }
     told = [
-        _clause_tail(forms[key], word, [e for e in held if e[0] == start and e[1] == key], written_here)
+        _clause_tail(
+            forms[key], key in _enclosable_forms(), word,
+            [e for e in held if e[0] == start and e[1] == key], written_here,
+        )
         for key in keys
     ]
-    if any(tail is None for tail in told):
+    if any(tail is None for tail in told) or len({tail[0] for tail in told if tail}) != 1:
         return None
     tails = [tail for tail in told if tail is not None]
-    form = forms[keys[0]]
-    lead_count = 0
-    while _is_keyword(form.full[lead_count]):
-        lead_count += 1
+    first = forms[keys[0]]
     lead = tuple(
         str(token.value) for token in _scan(text).tokens if (token.start_pos or 0) >= start
-    )[:lead_count]
-    written = " or ".join(dict.fromkeys(forms[key].written(lead) for key in keys))
-    whole = len({tuple(forms[k].clause(i) for i in t[1]) for k, t in zip(keys, tails)}) == 1
-    verb, at = tails[0]
-    spelled = [forms[keys[0]].clause(i) if whole else f"{forms[keys[0]].first_word(i)} ..." for i in at]
+    )[: first.lead_count]
+    sequence = "; or as ".join(dict.fromkeys(forms[key].written(lead) for key in keys))
+    whole = len({forms[k].clause(t[1]) for k, t in zip(keys, tails)}) == 1
+    verb, named = tails[0]
+    spelled = first.clause(named) if whole else f"{first.first_word(named)} ..."
+    gloss = next((forms[key].gloss for key in keys if forms[key].gloss), "")
+    stated = f"`{' '.join(lead)}` is written {sequence}{gloss}"
     if verb == "once":
-        tail = f"and `{spelled[0]}` is written once"
-    elif verb == "early":
-        tail = f"so `{spelled[0]}` comes before `{word}`"
-    else:
-        tail = f"so `{spelled[0]}` comes before `{spelled[1]}`"
-    gloss = " (a clause in `[ ]` may be left out)" if any(forms[key].leaves_out for key in keys) else ""
-    return f"; `{' '.join(lead)}` is written {written}{gloss}, {tail}"
+        return _ClauseSentence(stated, spelled, "")
+    return _ClauseSentence(stated, "", f"so `{spelled}` comes before `{word}`")
 
 
 def _clause_tail(
     form: _ClauseForm,
+    enclosable: bool,
     word: str,
     held: list[tuple[int, tuple[str, str | None], tuple[int, ...], int]],
     written_here: set[str],
-) -> tuple[str, tuple[int, ...]] | None:
-    """Where `word`'s clause stands against the clause due: written already
-    (`once`, its clause), arriving before a clause due ahead of it (`early`,
-    the first such clause the construct requires), or belonging before a
-    clause already written (`late`, its own clause and that one).
+) -> tuple[str, int] | None:
+    """Which true thing the construct's sequence says of `word`, or None.
 
-    None where the clause due is one whose keyword the construct's text
-    already spells: the grammar read that word as a name inside an operand
-    left unfinished, and a sentence asking for the clause would contradict
-    the line the designer is reading."""
+    `owed`, a clause: the construct still owes a required clause, so the
+    word stands where that clause is owed, whichever construct the designer
+    meant the word for -- unless the word's own clause lies behind the one
+    owed and an enclosing rule may take the word, or the clause owed is
+    spelled earlier in the construct's text, where the parser read it as a
+    name and a sentence asking for it would contradict the line. `once`, a
+    clause: the word repeats a clause already written, said only of a
+    construct no enclosing rule can follow with a keyword, since otherwise
+    the repeat may be the enclosing rule's own clause."""
     read = set().union(*(set(entry[2]) for entry in held))
     due = min(entry[3] for entry in held)
     words = [i for i in form.stops if form.first_word(i) == word]
-    typed = next((i for i in words if i >= due), words[0])
-    if typed in read:
-        return ("once", (typed,))
-    if typed > due:
-        missing = next(
-            (i for i in form.introducers if due <= i < typed and not form.optional[i]), None
-        )
-        if missing is None or form.first_word(missing) in written_here:
+    ahead = [i for i in words if i >= due]
+    owed = next((i for i in form.introducers if i >= due and not form.optional[i]), None)
+    if owed is not None and (ahead or enclosable):
+        if (ahead and ahead[0] <= owed) or form.first_word(owed) in written_here:
             return None
-        return ("early", (missing,))
-    before = max((i for i in form.introducers if i in read), default=None)
-    return None if before is None else ("late", (typed, before))
+        return ("owed", owed)
+    repeated = next((i for i in words if i in read), None)
+    if enclosable or repeated is None:
+        return None
+    return ("once", repeated)
 
 
 # A clause that is legal SOMEWHERE but not where it was written can only be
@@ -3719,8 +3812,12 @@ def parse_to_tree(
         try:
             composed = _diagnostic_parser().parse(text, start=start)
         except UnexpectedInput as later:
-            told = later if _offset_of(later, text) > _offset_of(exc, text) else exc
-            error = _syntax_error(told, text, source_name, line_offset, start)
+            told, refusing = (
+                (later, _diagnostic_parser())
+                if _offset_of(later, text) > _offset_of(exc, text)
+                else (exc, _parser())
+            )
+            error = _syntax_error(told, text, source_name, line_offset, start, refusing)
             raise DiagnosticError(Told(error, author_of(start))) from exc
         # Every twin's builder method raises, and `compare` raises on the
         # operators `COMP_OP` gains (tools.dead_surface.refusing_methods and
@@ -3728,7 +3825,7 @@ def parse_to_tree(
         # composed tree the builder accepts is a defect there, and the main
         # error still stands.
         _transform(_Builder(source_name, line_offset, text, author=author_of(start)), composed)
-        error = _syntax_error(exc, text, source_name, line_offset, start)
+        error = _syntax_error(exc, text, source_name, line_offset, start, _parser())
         raise DiagnosticError(Told(error, author_of(start))) from exc
     assert isinstance(tree, Tree)
     return tree
@@ -3741,7 +3838,7 @@ def author_of(start: str) -> Author:
 
 
 def _syntax_error(
-    exc: UnexpectedInput, text: str, source_name: str, line_offset: int, start: str
+    exc: UnexpectedInput, text: str, source_name: str, line_offset: int, start: str, parser: Lark
 ) -> Diagnostic:
     """The designer's syntax error for ``exc``.
 
@@ -3764,13 +3861,25 @@ def _syntax_error(
     reported: int | None = getattr(exc, "pos_in_stream", None)
     at_end = reported is None or reported < 0
     pos: int = len(text) if at_end else int(reported or 0)
-    sequence = None if at_end else _clause_sentence(exc, text, pos)
-    if sequence is not None:
+    told = None if at_end else _clause_sentence(exc, text, pos, parser)
+    if told is not None:
         raw = int(getattr(exc, "line", 1))
         at = Span(source_name, pos, pos, raw + line_offset, int(getattr(exc, "column", 1)))
         lexeme = _offending_lexeme(text, pos)
-        message = f"syntax error: unexpected {lexeme}{_structure(text, pos, line_offset).clause}{sequence}"
-        return Diagnostic(Severity.ERROR, message, at, code=Code.CLAUSE_OUT_OF_PLACE)
+        opened = _structure(text, pos, line_offset).clause
+        if told.repeated:
+            return Diagnostic(
+                Severity.ERROR,
+                f"syntax error: unexpected {lexeme}{opened}; {told.sequence}, and `{told.repeated}` is written once",
+                at,
+                code=Code.WRITTEN_TWICE,
+            )
+        return Diagnostic(
+            Severity.ERROR,
+            f"syntax error: unexpected {lexeme}{opened}; {told.sequence}, {told.tail}",
+            at,
+            code=Code.CLAUSE_OUT_OF_PLACE,
+        )
     slip = _misspelled_keyword(exc, text, pos, start)
     if slip is not None:
         word, offered = slip

@@ -1,0 +1,21 @@
+// Guard: parse.py's clause-sequence sentence, where a clause is written
+// twice. A `turns` with its `over` written again is refused at the repeat,
+// told the sequence its clauses take, and asked to drop the repeat.
+game SyntaxClauseWrittenTwice {
+  players: 2
+  max_length: 1000
+  cards: standard52
+  ranking: A K Q J 10 9 8 7 6 5 4 3 2
+  zones {
+    deck : Deck
+    hand[player] : Hand<player>
+  }
+  state { score[player] : Integer = 0 }
+  phase play {
+    turns t from 0 over players over players
+          until score[0] > 3 {
+      score[t] += 1
+    }
+  }
+  winner: highest score
+}
