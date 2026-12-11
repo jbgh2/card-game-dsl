@@ -106,6 +106,46 @@ RELABELLED = (
 REDUCED = HIGH_CARD.replace("deal 2 cards", "deal 1 card")
 
 
+#: One uniform number in 0..5, asked once.
+PICK_ONE = """\
+game PickOne {
+  players: 2
+  max_length: 20
+  cards: standard52
+  ranking: aces high
+  zones { deck : Deck }
+  state { score[player] : Integer = 0 }
+  phase play {
+    as 0 {
+      score[0] := choose integer in 0 .. 5
+    }
+  }
+  winner: highest score
+}
+"""
+
+#: The same number asked as two questions whose options multiply to six:
+#: the same game as `PICK_ONE`.
+PICK_TWO = """\
+game PickTwo {
+  players: 2
+  max_length: 20
+  cards: standard52
+  ranking: aces high
+  zones { deck : Deck }
+  state { score[player] : Integer = 0 }
+  phase play {
+    as 0 {
+      let high = choose integer in 0 .. 1
+      let low = choose integer in 0 .. 2
+      score[0] := 3 * high + low
+    }
+  }
+  winner: highest score
+}
+"""
+
+
 def _write(tmp_path: Path, name: str, text: str) -> Path:
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
@@ -145,6 +185,14 @@ def test_a_reduced_copy_diverges(tmp_path: Path) -> None:
     result = compare(ref, reduced)
     assert result.verdict is DifferentialVerdict.DIVERGES
     assert {c.fact for c in result.comparisons if not c.agrees} >= {"choices"}
+
+
+def test_a_choice_asked_as_two_factored_questions_agrees(tmp_path: Path) -> None:
+    one = extract(_write(tmp_path, "one.cardlang", PICK_ONE), playouts=100, seed_start=0)
+    two = extract(_write(tmp_path, "two.cardlang", PICK_TWO), playouts=100, seed_start=0)
+    assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
+    result = compare(one, two)
+    assert result.verdict is DifferentialVerdict.AGREES, [c for c in result.comparisons if not c.agrees]
 
 
 @pytest.fixture(scope="module")
