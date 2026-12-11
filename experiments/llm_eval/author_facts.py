@@ -44,12 +44,15 @@ information structure that differs only in what a seat may infer rather
 than in what it is shown, all pass unseen. And a refutation can be an
 encoding that changes the tree's shape without changing the game, so a
 refuted file carries the facts that disagreed for a rules read to confirm or
-overturn. Two such encodings: a choice cut into decisions whose later
+overturn. Such encodings include a choice cut into decisions whose later
 candidates depend on the earlier ones, where uniform play over the decisions
 is not uniform over the whole choice, so the playouts themselves differ and
-no fact over them is blind to the cut; and a cut of any kind, exact or not,
+no fact over them is blind to the cut; a cut of any kind, exact or not,
 which can move `known_at_choice`, a mean over decisions that weighs a choice
-asked as two decisions twice.
+asked as two decisions twice; and a cut, or a forced pick one encoding
+offers and another performs, in a playout near the file's `max_length`,
+which counts every pick, so the encoding with more picks reaches a Length
+Stop the other does not, and every playout fact can move with it.
 
 The facts are taken in a subprocess (`python -m
 experiments.llm_eval.author_facts FILE`), so a model-written file that hangs

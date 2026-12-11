@@ -244,13 +244,16 @@ Every figure is derived from the recorded rounds by `author_run` and
   attempt**, whatever the checker said: a green file that is a reduced game
   is not a pass. A `diverges` that a rules read finds to be an encoding
   difference is overturned only by an amendment that names the attempt and
-  the fact, never silently. Two encoding differences of one game still
-  reach `diverges`: a choice cut into decisions whose later candidates depend on the
-  earlier ones, where uniform play over the decisions is not uniform over
-  the choice, so the playouts themselves differ; and a choice asked as two
-  decisions where the corpus file offers one, which can move the knowledge
-  mean even when the candidate counts multiply exactly, since the mean
-  weighs the knowledge at that choice twice. Calibration, measured
+  the fact, never silently. Encoding differences of one game that still
+  reach `diverges` include a choice cut into decisions whose later
+  candidates depend on the earlier ones, where uniform play over the
+  decisions is not uniform over the choice, so the playouts themselves
+  differ; a choice asked as two decisions where the corpus file offers one,
+  which can move the knowledge mean even when the candidate counts multiply
+  exactly, since the mean weighs the knowledge at that choice twice; and
+  either a cut or a forced pick one file offers and the other performs, in
+  a playout near `max_length`, which counts every pick, so the file with
+  more picks reaches a Length Stop the other does not. Calibration, measured
   2026-12-10: each corpus file against itself, seeds 0..99 against 100..199,
   100 playouts a side, each side taken by
   `python -m experiments.llm_eval.author_facts docs/games/<slug>.cardlang

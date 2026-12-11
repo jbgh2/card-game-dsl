@@ -75,10 +75,16 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  pool's candidates are counted, not its distinct
                  candidates: a two-deck pool holding two equal cards counts
                  both, and counting distinct candidates leaves every pin
-                 green. Nor that `choice_bits`
+                 green. Nor that any fact is blind to a cut, or to a forced
+                 pick one file offers and the other performs, near the
+                 file's `max_length`, which counts every pick: `PICK_ONE`
+                 and `PICK_TWO` at `max_length: 1` stop on every playout of
+                 the second alone, and diverge on `choice_bits`,
+                 `length_stopped` and `winner_count`. Nor that `choice_bits`
                  refutes every removed rule a count of decisions refuted:
                  the reduced-copy and seven-card pins diverge on it, and the
-                 rest is the preregistration's measurement.
+                 rest is the preregistration's re-comparison of the first
+                 run's drafts.
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  (every event is walked again at each later choice), and
                  adding a seat's zone cards to `_SeatKnowledge.named`
