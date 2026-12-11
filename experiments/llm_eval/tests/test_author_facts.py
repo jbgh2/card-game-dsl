@@ -218,6 +218,51 @@ TWO_AT_ONCE = _THREE_CARDS.replace("move chosen 1 card", "move chosen 2 cards")
 TWO_ONE_BY_ONE = _THREE_CARDS.replace(_SHOW_ONE, _SHOW_ONE * 2)
 
 
+#: Seat 0 picks a number in 0..5 knowing one card; each seat is dealt a
+#: second and shows one of its two.
+CARDS_ONE = """\
+game CardsOne {
+  players: 2
+  max_length: 20
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck          : Deck
+    hand[player]  : Hand<player>
+    shown[player] : PublicHand<player>
+  }
+  state { score[player] : Integer = 0 }
+  phase deal {
+    shuffle deck
+    for each player p: deal 1 card from deck to hand[p]
+  }
+  phase bid {
+    as 0 {
+      score[0] := choose integer in 0 .. 5
+    }
+    for each player p: deal 1 card from deck to hand[p]
+  }
+  phase showdown {
+    each player simultaneously:
+      move chosen 1 card from hand[player] to shown[player]
+    let a = sum of rank_value(card) over cards in shown[0]
+    let b = sum of rank_value(card) over cards in shown[1]
+    if a > b { score[0] += 1 } else { score[1] += 1 }
+  }
+  winner: highest score
+}
+"""
+
+#: `CARDS_ONE` with the number asked as 0..1 and then 0..2, nothing shown
+#: between the two: the same game.
+CARDS_TWO = CARDS_ONE.replace("game CardsOne", "game CardsTwo").replace(
+    "      score[0] := choose integer in 0 .. 5\n",
+    "      let high = choose integer in 0 .. 1\n"
+    "      let low = choose integer in 0 .. 2\n"
+    "      score[0] := 3 * high + low\n",
+)
+
+
 def _write(tmp_path: Path, name: str, text: str) -> Path:
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
@@ -276,6 +321,16 @@ def test_a_reduced_copy_diverges(tmp_path: Path) -> None:
 def test_a_choice_asked_as_two_factored_questions_agrees(tmp_path: Path) -> None:
     one = extract(_write(tmp_path, "one.cardlang", PICK_ONE), playouts=100, seed_start=0)
     two = extract(_write(tmp_path, "two.cardlang", PICK_TWO), playouts=100, seed_start=0)
+    assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
+    result = compare(one, two)
+    assert result.verdict is DifferentialVerdict.AGREES, [c for c in result.comparisons if not c.agrees]
+
+
+def test_what_a_seat_knows_at_a_choice_asked_as_two_factored_questions_agrees(
+    tmp_path: Path,
+) -> None:
+    one = extract(_write(tmp_path, "one.cardlang", CARDS_ONE), playouts=100, seed_start=0)
+    two = extract(_write(tmp_path, "two.cardlang", CARDS_TWO), playouts=100, seed_start=0)
     assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
     result = compare(one, two)
     assert result.verdict is DifferentialVerdict.AGREES, [c for c in result.comparisons if not c.agrees]
