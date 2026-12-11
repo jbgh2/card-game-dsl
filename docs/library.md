@@ -320,6 +320,10 @@ slot (a name's home is its classification, never its syntactic position):
   callable over a public pile's Arrival Record (see "Native functions"). It
   takes no `trump` clause — the game's `is_trump` is the trump.
 
+A `winner` naming none of these is refused, and the refusal names every
+winner the slot takes, each with what it is for and, where a winner needs
+more than its name, what the game writes.
+
 **The two vocabularies do not mix.** A game declaring a Trick Order names
 `highest_by_trick_order` and nothing else: every other winner here, a
 round's `trump` clause and
