@@ -137,19 +137,24 @@ does not prove:  that a rendered word is the word a designer would CHOOSE. The
             KIND would be asserting something false.
             Nor, for (f), that the sentence reaches every clause out of its
             place. It is told only where the parser holds the construct open
-            between two clauses when it refuses. A clause written after a
-            construct that may end there -- an optional clause last, or a
-            duplicate of the last clause -- is read as the start of the next
-            statement, since every clause keyword is also a name, and the
-            refusal falls past it; `ELSEWHERE` cells. A clause left out last
-            with no body after it is refused at whatever follows, which no
-            clause keyword names; `REFUSED` cells. A clause whose keyword is
-            also an operator of its operands (`any c in hand where ...`) may
-            make another sentence of the language; `PARSES` cells. And the
-            rendered sequence of `if ... then ... else ...` folds its
-            `elif ... then ...` parts into the `then` operand, since they come
-            through a rule of their own: true of every `if`, complete for none
-            that uses `elif`.
+            between two clauses when it refuses, on a word that is one of its
+            clause keywords or the `{` opening its body. Two classes earn it
+            and are not told it, each a strict expected failure naming its
+            reason: a clause written after a construct that may end there,
+            which is read as the start of what follows since every clause
+            keyword is also a name (`_CONSTRUCT_ENDED`); and a required last
+            clause left out with no body after it, refused at the next
+            statement's first word (`_LEFT_OUT_LAST`). A clause whose keyword
+            is also an operator of its operands may make another sentence of
+            the language (`_READ_AS_ANOTHER_SENTENCE`). The sentence is also
+            withheld where the clause due is spelled anywhere in the
+            construct's text before the refusal, since the parser then read
+            that keyword as a name; the check is over lexemes, so a due
+            keyword spelled inside a nested operand withholds a sentence that
+            would have been true. And the rendered sequence of `if ... then
+            ... else ...` folds its `elif ... then ...` parts into the `then`
+            operand, since they come through a rule of their own: true of
+            every `if`, complete for none that uses `elif`.
 """
 
 from __future__ import annotations
@@ -1045,11 +1050,22 @@ def test_each_clause_witness_is_its_production(key: tuple[str, str | None]) -> N
 
 #: The outcome a mutation earns: the sequence sentence, standing on the
 #: misplaced keyword (`SENTENCE`); the refusal the parser makes, told as
-#: before (`REFUSED`); no refusal, the text being another sentence of the
-#: language (`PARSES`); or no sequence sentence, the construct having ended
-#: before the keyword, which the grammar reads as the start of what follows
-#: it, as a name or a statement (`ELSEWHERE`).
-SENTENCE, REFUSED, ELSEWHERE, PARSES = "sentence", "refused", "elsewhere", "parses"
+#: before (`REFUSED`); or no refusal, the text being another sentence of the
+#: language (`PARSES`).
+SENTENCE, REFUSED, PARSES = "sentence", "refused", "parses"
+
+#: The cells that earn the sentence and are not told it, each class with
+#: the issue that tells it.
+_CONSTRUCT_ENDED = (
+    "a clause written after a construct that may end there is read as the "
+    "start of what follows it, so no construct is held where the refusal "
+    "falls (issue #TBD, to be filed by the operator)"
+)
+_LEFT_OUT_LAST = (
+    "a required last clause left out, with no body after it, is refused at "
+    "the word after the construct, which introduces none of its clauses "
+    "(issue #TBD, to be filed by the operator)"
+)
 
 _Key = tuple[str, str | None]
 
@@ -1063,42 +1079,51 @@ def _held_after(clauses: tuple[tuple[str, bool], ...], after: str, k: int) -> bo
 
 
 #: Cells where the mutated text is another sentence of the language, so
-#: nothing is refused: `any c where p(c) in hand` is `any c where` over the
-#: membership `p(c) in hand`, and `hand in hand` is a membership too. The
-#: quantifier's `in` and `where` are the operators of its own operands.
+#: nothing is refused. The quantifier's `in` and `where` are also operators
+#: of its own operands: `any c where p(c) in hand` is `any c where` over the
+#: membership `p(c) in hand`, `hand in hand` is a membership, and
+#: `hand where p(c) where p(c)` is the domain `hand where p(c)` with its own
+#: condition. An ordering aggregate's `or` is also the Boolean `or` of its
+#: condition: `where is_trump(card) or 0 or 0` is a condition and a default.
 _READ_AS_ANOTHER_SENTENCE = {
-    f"{alias}-{mutation}": PARSES
-    for alias in ("q_any_in", "q_all_in", "q_count_in")
-    for mutation in ("swap-0", "delete-0", "duplicate-0")
+    **{
+        f"{alias}-{mutation}": PARSES
+        for alias in ("q_any_in", "q_all_in", "q_count_in")
+        for mutation in ("swap-0", "delete-0", "duplicate-0", "duplicate-1")
+    },
+    "agg_order-duplicate-2": PARSES,
+    "agg_subset_order-duplicate-2": PARSES,
 }
 
 
-def _clause_cells() -> list[tuple[_Key, str, str, int, list[str], str]]:
-    """construct x mutation x clause, each with the outcome it earns. The
-    mutation axis is closed here: a clause swapped with the next, left out,
-    written twice, and two controls that break its operand instead."""
-    cells: list[tuple[_Key, str, str, int, list[str], str]] = []
+def _clause_cells() -> list[tuple[_Key, str, str, int, list[str], str, str]]:
+    """construct x mutation x clause, each with the outcome it earns and,
+    where that outcome is not told yet, the reason. The mutation axis is
+    closed here: a clause swapped with the next, left out, written twice,
+    and two controls that break its operand instead."""
+    cells: list[tuple[_Key, str, str, int, list[str], str, str]] = []
     for key, (_, _, clauses, after, _) in sorted(_CLAUSE_WITNESSES.items(), key=lambda kv: str(kv[0])):
         texts = [text for text, _ in clauses]
         name = key[1] or key[0]
 
-        def cell(mutation: str, k: int, mutated: list[str], expected: str) -> None:
+        def cell(mutation: str, k: int, mutated: list[str], expected: str, deferred: str = "") -> None:
             cell_id = f"{name}-{mutation}-{k}"
-            expected = _READ_AS_ANOTHER_SENTENCE.get(cell_id, expected)
-            cells.append((key, cell_id, mutation, k, mutated, expected))
+            if cell_id in _READ_AS_ANOTHER_SENTENCE:
+                expected, deferred = _READ_AS_ANOTHER_SENTENCE[cell_id], ""
+            cells.append((key, cell_id, mutation, k, mutated, expected, deferred))
 
         for k in range(len(clauses) - 1):
             swapped = texts[:k] + [texts[k + 1], texts[k]] + texts[k + 2 :]
             held = not clauses[k][1] or _held_after(clauses, after, k + 1)
-            cell("swap", k, swapped, SENTENCE if held else ELSEWHERE)
+            cell("swap", k, swapped, SENTENCE, "" if held else _CONSTRUCT_ENDED)
         for k, (text, optional) in enumerate(clauses):
             if optional:
-                left_out = PARSES
+                cell("delete", k, texts[:k] + texts[k + 1 :], PARSES)
             else:
-                left_out = SENTENCE if k < len(clauses) - 1 or after else REFUSED
-            cell("delete", k, texts[:k] + texts[k + 1 :], left_out)
-            twice = SENTENCE if _held_after(clauses, after, k) else ELSEWHERE
-            cell("duplicate", k, texts[: k + 1] + texts[k:], twice)
+                last = k == len(clauses) - 1 and not after
+                cell("delete", k, texts[:k] + texts[k + 1 :], SENTENCE, _LEFT_OUT_LAST if last else "")
+            ended = "" if _held_after(clauses, after, k) else _CONSTRUCT_ENDED
+            cell("duplicate", k, texts[: k + 1] + texts[k:], SENTENCE, ended)
             word, _, operand = text.partition(" ")
             cell("unfinished", k, texts[:k] + [f"{text} +"] + texts[k + 1 :], REFUSED)
             cell("unclosed", k, texts[:k] + [f"{word} ({operand}"] + texts[k + 1 :], REFUSED)
@@ -1117,8 +1142,16 @@ def _measure(key: _Key, mutated: list[str]) -> tuple[str, str]:
 
 
 _CLAUSE_CELLS = [
-    pytest.param(key, mutation, k, mutated, expected, id=cell_id)
-    for key, cell_id, mutation, k, mutated, expected in _clause_cells()
+    pytest.param(
+        key,
+        mutation,
+        k,
+        mutated,
+        expected,
+        id=cell_id,
+        marks=[pytest.mark.xfail(strict=True, raises=AssertionError, reason=deferred)] if deferred else [],
+    )
+    for key, cell_id, mutation, k, mutated, expected, deferred in _clause_cells()
 ]
 
 
@@ -1132,14 +1165,10 @@ def test_a_clause_out_of_its_place_is_told_the_sequence(
     two clauses and the word refused introduces one of its clauses; it then
     replaces the expectation clause, whose words continue the operand the
     designer finished. A control's failure is inside an operand, so it keeps
-    the refusal the parser makes. A clause written after the construct may
-    end stands where no construct is held open, so it earns no sentence.
+    the refusal the parser makes.
     """
     _, _, clauses, _, sequence = _CLAUSE_WITNESSES[key]
     told, message = _measure(key, mutated)
-    if expected == ELSEWHERE:
-        assert told != SENTENCE, message
-        return
     assert told == expected, f"{expected} expected, {told} told: {message}"
     if expected != SENTENCE:
         return
@@ -1344,7 +1373,7 @@ def test_every_brace_header_has_an_authored_kind() -> None:
 
 _SUB_RULE_ISSUE = (
     "clauses introduced through a rule of their own are told no sequence "
-    "(issue to file: the brief's ready-to-file body for sub-rule clauses)"
+    "(issue #TBD, to be filed by the operator)"
 )
 
 #: Constructs whose clauses come through sub-rules, each with one clause
@@ -1366,7 +1395,7 @@ _NEIGHBOUR_WITNESSES: dict[str, tuple[str, str]] = {
         "  }\n  winner: highest n\n}\n",
         "syntax error: unexpected `is_trump`; expected `produces`, `:=`, `+=` or `-=` or `[`",
     ),
-    "deal: the destination before `from`": (
+    "move: the destination before `from`": (
         "game G {\n  players: 2\n  phase p {\n    move 1 card to hand[0] from deck\n"
         "  }\n  winner: highest n\n}\n",
         "syntax error: unexpected `deck`; expected `produces`, `:=`, `+=` or `-=` or `[`",
