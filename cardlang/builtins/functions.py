@@ -43,13 +43,23 @@ from typing import Literal
 # was drawn; the `highest_trump_or_led_suit` CALL form (issue #256) is what
 # forced the finer cut, because one name would otherwise have sat in both
 # halves. Both sets validate the winner slot through their union below.
-BUILTIN_TRICK_WINNERS: frozenset[str] = frozenset(
-    {
-        "highest_of_led_suit",  # the standard no-trump trick winner
-        "highest_trump_or_led_suit",  # trick winner with a trump suit in play
-        "highest_by_trick_order",  # the winner of a game's declared Trick Order
-    }
-)
+#
+# Each home is a table of its winners and what each is for, told to a
+# designer whose `winner` names none of them; the name sets derive from the
+# tables, so a winner has its purpose wherever it has a name.
+BUILTIN_TRICK_WINNER_PURPOSES: dict[str, str] = {
+    "highest_of_led_suit": "the highest card of the suit led takes the trick; no trumps",
+    "highest_trump_or_led_suit": (
+        "the highest trump takes the trick, else the highest card of the suit "
+        "led; write the trump suit on the round, `trump <suit>`"
+    ),
+    "highest_by_trick_order": (
+        "the game's own Trick Order decides: write `function is_trump`, and "
+        "`follow_class` or `card_strength` where a card follows or ranks other "
+        "than by its printed suit and rank"
+    ),
+}
+BUILTIN_TRICK_WINNERS: frozenset[str] = frozenset(BUILTIN_TRICK_WINNER_PURPOSES)
 # EMPTY, and kept: the last member (`tarot_trick_winner`) retired with issue
 # #250 PR 5, so no corpus game names a game-local trick winner any more. The
 # set stays because the SPLIT is the classification rule above, not a count —
@@ -57,9 +67,14 @@ BUILTIN_TRICK_WINNERS: frozenset[str] = frozenset(
 # one would say a winner can only ever be generic, which is the opposite of
 # what the rule says. A game whose winner genuinely cannot be spelled by a
 # declaration files here.
-PRIMITIVE_TRICK_WINNERS: frozenset[str] = frozenset()
+PRIMITIVE_TRICK_WINNER_PURPOSES: dict[str, str] = {}
+PRIMITIVE_TRICK_WINNERS: frozenset[str] = frozenset(PRIMITIVE_TRICK_WINNER_PURPOSES)
 # The winner slot's namespace: what a `round … winner <name>` may name.
 TRICK_WINNER_NAMES: frozenset[str] = BUILTIN_TRICK_WINNERS | PRIMITIVE_TRICK_WINNERS
+TRICK_WINNER_PURPOSES: dict[str, str] = {
+    **BUILTIN_TRICK_WINNER_PURPOSES,
+    **PRIMITIVE_TRICK_WINNER_PURPOSES,
+}
 # The winners whose BODY reads the `trump` argument of the winner contract
 # above. The other half accepts the argument and ignores it (a no-trump
 # winner), so a round's `trump` clause on one of those would be accepted
@@ -93,11 +108,12 @@ VALUE_NAMES: frozenset[str] = TRICK_WINNER_NAMES
 # unreachable as a bare NameRef and rejected in a `winner` slot, even though
 # the runtime dispatches both through `value_function`. Sharing the dispatcher
 # is an implementation detail of the runtime, not a shared namespace.
-PRIMITIVE_EARLY_PREDICATES: frozenset[str] = frozenset(
-    {
-        "on_play_off_led_suit",  # an off-led-suit play ends the trick (Getaway's tochoo)
-    }
-)
+# Each with what it is for, told as the winners' purposes are.
+PRIMITIVE_EARLY_PREDICATE_PURPOSES: dict[str, str] = {
+    # Getaway's tochoo.
+    "on_play_off_led_suit": "a card played off the suit led ends the trick at once",
+}
+PRIMITIVE_EARLY_PREDICATES: frozenset[str] = frozenset(PRIMITIVE_EARLY_PREDICATE_PURPOSES)
 
 # Combination-engine queries the climbing form of `round` names. Two signatures,
 # validated against separate sets so a follow query named as the lead query (or

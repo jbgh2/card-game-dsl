@@ -57,7 +57,9 @@ from cardlang.builtins.functions import (
     BOARD_ONLY_CALL_FUNCS,
     DECK_ONLY_CALL_FUNCS,
     PRIMITIVE_CALL_FUNCS,
+    PRIMITIVE_EARLY_PREDICATE_PURPOSES,
     TRICK_ORDER_GATED_WINNERS,
+    TRICK_WINNER_PURPOSES,
     TRUMP_READING_WINNERS,
 )
 from cardlang import kernel_contracts as K
@@ -621,6 +623,11 @@ def _check_board_call(nd: n.Call, game: n.Game, bag: DiagnosticBag) -> None:
             board_entry(game.board.family, game.board.args).lines(args[0].value)
         except BoardRefusal as exc:
             _tell_board_refusal(exc, game.board.family, nd.span, bag)
+
+
+def _with_purposes(purposes: dict[str, str]) -> str:
+    """Every name a round slot takes, each with what it is for."""
+    return listed([f"`{name}` ({purpose})" for name, purpose in purposes.items()])
 
 
 def _validate_refs(game: n.Game, cats: _Categories, bag: DiagnosticBag) -> None:
@@ -1244,7 +1251,8 @@ def _validate_refs(game: n.Game, cats: _Categories, bag: DiagnosticBag) -> None:
                 if nd.winner_fn not in _ROUND_QUERY_REGISTRIES[(n.TrickRound, "winner_fn")]:
                     bag.unknown(
                         f"trick round winner '{nd.winner_fn}' is not a trick "
-                        f"winner function",
+                        f"winner function; a trick round's `winner` names "
+                        f"{_with_purposes(TRICK_WINNER_PURPOSES)}",
                         nd.winner_fn,
                         {
                             name
@@ -1300,7 +1308,8 @@ def _validate_refs(game: n.Game, cats: _Categories, bag: DiagnosticBag) -> None:
                 ):
                     bag.unknown(
                         f"round early-termination predicate "
-                        f"'{nd.early_termination}' is unknown",
+                        f"'{nd.early_termination}' is unknown; a trick round's "
+                        f"`early` names {_with_purposes(PRIMITIVE_EARLY_PREDICATE_PURPOSES)}",
                         nd.early_termination,
                         _ROUND_QUERY_REGISTRIES[(n.TrickRound, "early_termination")],
                         nd.span,

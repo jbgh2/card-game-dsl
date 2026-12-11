@@ -30,12 +30,15 @@ registry:        slots: `cardlang.resolve._ROUND_QUERY_REGISTRIES`; Trick
                  climb engines: `cardlang.builtins.functions.PRIMITIVE_CLIMB_ENGINES`;
                  hosts: `docs/games/*.cardlang`, one table keyed by slot and
                  pinned to the slot axis.
-held by:         Derived and Pinned for the list: each cell reads the slot's
-                 members from the registry the resolver checks the slot
-                 against, so a member the refusal does not name reddens its
-                 cell. Each member's purpose is held by its registry entry
-                 (`cardlang.builtins.functions`), the one site both the
-                 members and their purposes come from.
+held by:         Unrepresentable for a member's purpose: a trick slot's
+                 names derive from its table of purposes
+                 (`cardlang.builtins.functions.TRICK_WINNER_PURPOSES`,
+                 `cardlang.builtins.functions.PRIMITIVE_EARLY_PREDICATE_PURPOSES`),
+                 so no member exists without one. Derived and Pinned for the
+                 list: the refusal builds it from those tables, and each cell
+                 reads the members from the registry the resolver checks the
+                 slot against, so a list written by hand, or a member
+                 reaching the registry by another route, reddens its cell.
 does not prove:  that a purpose is true of its member's runtime behaviour;
                  the purposes are prose, read by review against the
                  winners' bodies (tests/test_trump_slot_class.py executes
@@ -44,7 +47,6 @@ does not prove:  that a purpose is true of its member's runtime behaviour;
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,7 +54,11 @@ import pytest
 
 from cardlang import kernel_contracts as K
 from cardlang.ast import nodes as n
-from cardlang.builtins.functions import PRIMITIVE_CLIMB_ENGINES
+from cardlang.builtins.functions import (
+    PRIMITIVE_CLIMB_ENGINES,
+    PRIMITIVE_EARLY_PREDICATE_PURPOSES,
+    TRICK_WINNER_PURPOSES,
+)
 from cardlang.diagnostic_codes import Code
 from cardlang.diagnostics import Diagnostic, DiagnosticError
 from cardlang.parse import parse_text
@@ -167,31 +173,27 @@ def _code(key: _Key, context: str) -> Code:
     return _CODES[key]
 
 
-_LISTED: frozenset[_Key] = frozenset(
-    {(n.TrickRound, "winner_fn"), (n.TrickRound, "early_termination")}
-)
-
-_RED = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="the refusal names no member (issue #1150)"
-)
+#: Each listed slot's purposes, as its registry entries state them.
+_PURPOSES: dict[_Key, dict[str, str]] = {
+    (n.TrickRound, "winner_fn"): TRICK_WINNER_PURPOSES,
+    (n.TrickRound, "early_termination"): PRIMITIVE_EARLY_PREDICATE_PURPOSES,
+}
 
 _CELLS = [
     pytest.param(
         key,
         context,
         id=f"{key[0].__name__}.{key[1]}-{context.replace(' ', '_')}",
-        marks=_RED if key in _LISTED else (),
     )
     for key in sorted(_ROUND_QUERY_REGISTRIES, key=lambda k: (k[0].__name__, k[1]))
     for context in _HOSTS.get(key, {"(no host)": Host("", "")})
 ]
 
 
-def _told(message: str, member: str) -> str | None:
-    """The purpose `message` tells `member` with, or None where it names the
-    member bare or not at all."""
-    found = re.search(rf"`{re.escape(member)}` \(([^()]+)\)", message)
-    return None if found is None else found.group(1)
+def _told(message: str, key: _Key, member: str) -> bool:
+    """Whether `message` names `member` with its purpose."""
+    purpose = _PURPOSES[key].get(member)
+    return purpose is not None and f"`{member}` ({purpose})" in message
 
 
 def test_every_slot_has_hosts() -> None:
@@ -201,7 +203,7 @@ def test_every_slot_has_hosts() -> None:
     red under: a fifth key in `_ROUND_QUERY_REGISTRIES`.
     """
     assert set(_HOSTS) == set(_ROUND_QUERY_REGISTRIES)
-    for key in _LISTED:
+    for key in _PURPOSES:
         for context, host in _HOSTS[key].items():
             game = parse_text((_ROOT / host.game).read_text(), host.game)
             assert K.has_trick_order(game) == (context == "Trick Order"), (key, context)
@@ -209,7 +211,12 @@ def test_every_slot_has_hosts() -> None:
 
 @pytest.mark.parametrize(("key", "context"), _CELLS)
 def test_a_far_word_is_refused_naming_what_the_slot_takes(key: _Key, context: str) -> None:
-    """red under (the climb cells): drop `; '{lead}' follows with '{own}'`
+    """red under (the trick cells): the winner refusal's list written out by
+    hand as today's winners, then a fourth winner planted in
+    `BUILTIN_TRICK_WINNER_PURPOSES`; or a name joined to `TRICK_WINNER_NAMES`
+    outside the tables.
+
+    red under (the climb cells): drop `; '{lead}' follows with '{own}'`
     from the registered engine's `follows` refusal in
     `_resolve_climb_engines`; and pass `None` for the span of its
     `combinations` refusal.
@@ -219,9 +226,9 @@ def test_a_far_word_is_refused_naming_what_the_slot_takes(key: _Key, context: st
     first = refusals[0]
     assert first.code is _code(key, context)
     assert first.span is not None
-    if key in _LISTED:
+    if key in _PURPOSES:
         for member in sorted(_ROUND_QUERY_REGISTRIES[key]):
-            assert _told(first.message, member), (member, first.message)
+            assert _told(first.message, key, member), (member, first.message)
     elif key == (n.ClimbRound, "follows_fn") and context == "registered engine":
         for lead, own in PRIMITIVE_CLIMB_ENGINES.items():
             assert f"'{own}'" in first.message, (lead, first.message)
@@ -235,13 +242,13 @@ _WINNER: _Key = (n.TrickRound, "winner_fn")
 
 _PROBES = [
     # A slip one edit from the member that checks in the host.
-    pytest.param("Trick Order", "highest_by_trick_ordr", ("highest_by_trick_order",), id="near-trick-order", marks=_RED),
-    pytest.param("no Trick Order", "highest_of_lead_suit", ("highest_of_led_suit",), id="near-led-suit", marks=_RED),
+    pytest.param("Trick Order", "highest_by_trick_ordr", ("highest_by_trick_order",), id="near-trick-order"),
+    pytest.param("no Trick Order", "highest_of_lead_suit", ("highest_of_led_suit",), id="near-led-suit"),
     # A Trick Order function named as the winner itself.
-    pytest.param("Trick Order", "card_strength", (), id="trick-order-function", marks=_RED),
+    pytest.param("Trick Order", "card_strength", (), id="trick-order-function"),
     # Another slot's member.
-    pytest.param("no Trick Order", "tichu_lead_options", (), id="climb-query", marks=_RED),
-    pytest.param("no Trick Order", "on_play_off_led_suit", ("highest_of_led_suit",), id="early-predicate", marks=_RED),
+    pytest.param("no Trick Order", "tichu_lead_options", (), id="climb-query"),
+    pytest.param("no Trick Order", "on_play_off_led_suit", ("highest_of_led_suit",), id="early-predicate"),
 ]
 
 
@@ -255,7 +262,7 @@ def test_a_wrong_winner_is_told_the_winners_and_its_near_misses(
     assert first.code is Code.UNKNOWN_TRICK_ROUND_FUNCTION
     assert first.near_misses == offered
     for member in sorted(_ROUND_QUERY_REGISTRIES[_WINNER]):
-        assert _told(first.message, member), (member, first.message)
+        assert _told(first.message, _WINNER, member), (member, first.message)
 
 
 def test_a_near_miss_of_a_winner_the_game_refuses_is_not_offered() -> None:
