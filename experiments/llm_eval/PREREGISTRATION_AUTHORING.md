@@ -118,7 +118,11 @@ seeds the run used, keep their verdicts. `hearts-frontier-0` and `-1` agree
 `go-fish-frontier-1` diverges on `known_at_choice` alone (p = 1.6e-45 where
 it gave 1.2e-44), agreeing on `choice_bits` (p = 0.34) where it diverged on
 `choices` (p = 1.6e-45). `oh-hell-frontier-1` diverges on `known_at_choice`
-alone (p = 7.2e-43 where it gave 1.6e-45).
+alone (p = 7.2e-43 where it gave 1.6e-45). The bits do not keep the count's
+power everywhere: a two-way choice removed beside a sixteen-way one, over a
+varying number of turns, diverged on `choices` at p = 4.3e-13 with 100
+playouts a side, and on `choice_bits` agrees at 100 (p = 0.0082) and
+diverges at 200 (p = 9.7e-05) and 400 (p = 3.8e-07).
 
 ## Design
 
@@ -342,7 +346,10 @@ stops as a partial N rather than spending toward the bound.
   reaches (shooting the moon), a scoring magnitude (the winner set is
   compared, never the returns), and an information structure that differs
   only in what a seat may infer rather than in what it is shown, all pass it
-  unseen. `agrees_on_facts_compared` is not "is the real game".
+  unseen. So can a removed decision of few candidates beside wide ones: it
+  moves the bits chosen by its share alone, and at 100 playouts a side such
+  a file can pass; more playouts recover it. `agrees_on_facts_compared` is
+  not "is the real game".
 - **The candidates.** Their real-game question is a rules read, not a
   measurement.
 - **Whether a refusal names the fix.** `stands` says the model's edit did

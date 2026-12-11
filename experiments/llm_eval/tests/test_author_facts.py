@@ -54,7 +54,8 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  forced pick made knowing more than the one choice, with its
                  pools recorded. `KNOCK_WITH` against `KNOCK_WITHOUT`,
                  whose unrounded quotients part in the last bits, through
-                 `compare`.
+                 `compare`. `BONUS_WITH` against `BONUS_WITHOUT` at 100 and
+                 at 400 playouts a side, a limit pinned on both sides.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
                  refusal. Integer arithmetic for `choice_bits` and
@@ -93,11 +94,10 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  `max_length`, which counts every pick, so the file with more
                  picks reaches its Length Stop sooner: `PICK_ONE` and
                  `PICK_TWO` at `max_length: 1` stop on every playout of the
-                 second alone. Nor that the two facts refute every removed
-                 rule a count of decisions and an unweighted mean refuted:
-                 the reduced-copy, seven-card and public-hands pins diverge
-                 on them, and the rest is the preregistration's
-                 re-comparison of the first run's drafts.
+                 second alone. A removed decision of few candidates beside
+                 wide ones moves `choice_bits` by its share alone, and at
+                 100 playouts a side such a file can pass: the bonus pair
+                 agrees at 100 and diverges at 400.
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  (every event is walked again at each later choice), and
                  adding a seat's zone cards to `_SeatKnowledge.named`
@@ -116,8 +116,10 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  two reddens both forced-pick pins and the reduced-copy pin.
                  One count per Chooser call, or the call's whole pool at each
                  of its decisions, reddens the one-move pin alone. Leaving
-                 `choice_bits` out of `compare` reddens the reduced-copy pin
-                 and the seven-card Go Fish pin. The unweighted mean over
+                 `choice_bits` out of `compare` reddens the reduced-copy pin,
+                 the seven-card Go Fish pin and the bonus pin at 400;
+                 counting decisions instead of bits reddens the bonus pin at
+                 100. The unweighted mean over
                  decisions reddens the knowledge pair through `compare`, both
                  `KNOWING` pins and the Go Fish pin; so does weighing by the
                  candidate count instead of its bits. A forced pick weighed
@@ -335,6 +337,39 @@ KNOCK_WITHOUT = KNOCK_WITH.replace("game KnockWith", "game KnockWithout").replac
     "        if (choose integer in 0 .. 1) is 1 { score[actor] += 1 }\n", ""
 )
 
+#: A two-way choice beside a sixteen-way one, over a number of turns that
+#: varies from playout to playout; `BONUS_WITHOUT` removes the two-way
+#: choice, a different game whose bits differ by that choice's share.
+BONUS_WITH = """\
+game BonusWith {
+  players: 2
+  max_length: 2000
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck : Deck
+    pile : FaceDownPile
+  }
+  state { score[player] : Integer = 0 }
+  phase deal {
+    shuffle deck
+  }
+  phase play {
+    repeat until (number of cards in pile where card.rank is A) >= 2 {
+      draw 1 card from deck to pile
+      for each player p: as p {
+        score[actor] += choose integer in 1 .. 16
+        if (choose integer in 0 .. 1) is 1 { score[actor] += 1 }
+      }
+    }
+  }
+  winner: highest score
+}
+"""
+BONUS_WITHOUT = BONUS_WITH.replace("game BonusWith", "game BonusWithout").replace(
+    "        if (choose integer in 0 .. 1) is 1 { score[actor] += 1 }\n", ""
+)
+
 FORCED_SHOW = CARDS_ONE.replace(
     "    hand[player]  : Hand<player>\n",
     "    hand[player]  : Hand<player>\n    pile[player]  : Hand<player>\n",
@@ -423,6 +458,19 @@ def test_the_same_knowledge_under_other_candidate_counts_agrees(tmp_path: Path) 
     assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
     known = {c.fact: c for c in compare(one, two).comparisons}["known_at_choice"]
     assert known.agrees, known
+
+
+@pytest.mark.parametrize(("playouts", "refuted"), [(100, False), (400, True)])
+def test_a_removed_narrow_choice_beside_wide_ones_is_refuted_only_at_more_playouts(
+    tmp_path: Path, playouts: int, refuted: bool
+) -> None:
+    # A limit, pinned on both sides: removing the two-way choice moves the
+    # bits by its share alone, which 100 playouts a side do not resolve and
+    # 400 do.
+    with_it = extract(_write(tmp_path, "w.cardlang", BONUS_WITH), playouts=playouts, seed_start=0)
+    without = extract(_write(tmp_path, "o.cardlang", BONUS_WITHOUT), playouts=playouts, seed_start=0)
+    result = compare(with_it, without)
+    assert (result.verdict is DifferentialVerdict.DIVERGES) is refuted, result.comparisons
 
 
 @pytest.mark.parametrize("pair", sorted(KNOWING))

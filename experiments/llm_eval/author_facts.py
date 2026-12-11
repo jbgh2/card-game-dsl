@@ -50,7 +50,11 @@ COMPARED, which is the strongest claim this instrument makes. It is never
 "is the real game": a rule uniform play rarely reaches (shooting the moon), a
 scoring magnitude (the winner set is compared, never the returns), and an
 information structure that differs only in what a seat may infer rather
-than in what it is shown, all pass unseen. And a refutation can be an
+than in what it is shown, all pass unseen. So can a removed decision of few
+candidates beside wide ones: it moves the bits chosen by its share alone,
+which the playouts a side may not resolve. A two-way choice removed beside
+a sixteen-way one passes at 100 playouts a side and is refuted at 400. And
+a refutation can be an
 encoding that changes the tree's shape without changing the game, so a
 refuted file carries the facts that disagreed for a rules read to confirm or
 overturn. Such encodings include a choice cut into decisions whose later
