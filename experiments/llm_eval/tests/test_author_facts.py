@@ -4,10 +4,10 @@ relabelling, and the differential over them.
 Known-positive controls come first, because a differential that always says
 "diverges" would pass every reduced-game test: a file agrees with itself
 under other seeds, with a copy whose zones are renamed and whose layout is
-redone, and with a copy that asks one choice as two decisions whose
-candidates multiply to the one's. Then the files it must refuse: a reduced deal, a different
-variant, and hands made public, the last being the fact the language exists
-to derive.
+redone, and with copies that ask one choice as two decisions whose
+candidates multiply to the one's. Then the files it must refuse: a reduced
+deal, a different variant, and hands made public, the last being the fact
+the language exists to derive.
 
 Completeness ledger (decisions.md "Closed-domain completeness")
 ---------------------------------------------------------------
@@ -19,12 +19,13 @@ property:        a playout walks each observation event a seat is shown at
                  choice is the count `_known_identities` takes from scratch.
                  A playout the rules refuse is recorded in the words
                  `cardlang demo` prints for that refusal, after its seed.
-                 `choice_bits` does not see how a choice is cut into
-                 decisions: decisions whose candidate counts multiply to one
-                 decision's count add its bits to the last bit, and the
-                 differential agrees on the two files; a forced pick adds
-                 none; `move chosen N cards` adds what N single-card moves
-                 add.
+                 `choice_bits` and `known_at_choice` do not see how a choice
+                 is cut into decisions: decisions whose candidate counts
+                 multiply to one decision's count, with nothing shown to the
+                 seat between them, choose its bits and weigh its knowledge
+                 to the last bit, and the differential agrees on the two
+                 files; a forced pick adds no bits and weighs nothing;
+                 `move chosen N cards` adds what N single-card moves add.
 domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  a hand and named as they land face up) and of Go Fish, on
                  several seeds; and a hand-built pair of views in which a
@@ -43,11 +44,18 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  through `compare`; two of three cards shown in one move and
                  in two, by value; `REDUCED`, every decision of which is
                  forced, with the pools it reached recorded so the pin cannot
-                 pass on a playout that reached none.
+                 pass on a playout that reached none. The cuts in `KNOWING`,
+                 the same two counts in a game where the seat knows one card
+                 at the number and two at a later choice, by value on several
+                 seeds, and the first through `compare`; `FORCED_SHOW`, a
+                 forced pick made knowing more than the one choice, with its
+                 pools recorded.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
-                 refusal. Integer arithmetic for `choice_bits`: the product of
-                 the candidate counts is exact and its log is taken once.
+                 refusal. Integer arithmetic for `choice_bits` and
+                 `known_at_choice`: the product of the candidate counts, and
+                 of each count raised to its seat's knowledge, are exact, and
+                 each log is taken once.
                  `PlayoutFacts`, the single owner `PLAYOUT_FACTS` is derived
                  from, for every fact extracted being compared. These pins
                  witness them.
@@ -61,30 +69,25 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  handed, and a log one event short moves no pinned value.
                  A refusal class `extract` does not catch is recorded as a
                  crash, and one that is the engine's own as the game's
-                 (issue #1155). That `known_at_choice` is blind to a cut: it
-                 is a mean over decisions, so a choice asked as two weighs
-                 the knowledge at that choice twice. Seat 0 choosing 0..5
-                 knowing one card, then each of two seats showing one of two
-                 cards, averages (1 + 2 + 2) / 3 per playout; with 0..5
-                 asked as 0..1 then 0..2, (1 + 1 + 2 + 2) / 4, and the
-                 differential diverges. Nor a cut whose later candidates
-                 depend on the earlier ones, which changes the playouts
-                 themselves; nor a `where jointly` decision, which offers
+                 (issue #1155). Nor a cut whose later candidates depend on
+                 the earlier ones, which changes the playouts themselves; nor a `where jointly` decision, which offers
                  each set of cards once rather than each order of it,
                  against `move chosen N cards` picking the same sets. A
                  pool's candidates are counted, not its distinct
                  candidates: a two-deck pool holding two equal cards counts
                  both, and counting distinct candidates leaves every pin
-                 green. Nor that any fact is blind to a cut, or to a forced
-                 pick one file offers and the other performs, near the
-                 file's `max_length`, which counts every pick: `PICK_ONE`
-                 and `PICK_TWO` at `max_length: 1` stop on every playout of
-                 the second alone, and diverge on `choice_bits`,
-                 `length_stopped` and `winner_count`. Nor that `choice_bits`
-                 refutes every removed rule a count of decisions refuted:
-                 the reduced-copy and seven-card pins diverge on it, and the
-                 rest is the preregistration's re-comparison of the first
-                 run's drafts.
+                 green. Two cuts are different games, and the facts see
+                 them: a cut whose first decision shows the seat something,
+                 so it makes the second knowing more; and a cut, or a forced
+                 pick one file offers and the other performs, under one
+                 `max_length`, which counts every pick, so the file with more
+                 picks reaches its Length Stop sooner: `PICK_ONE` and
+                 `PICK_TWO` at `max_length: 1` stop on every playout of the
+                 second alone. Nor that the two facts refute every removed
+                 rule a count of decisions and an unweighted mean refuted:
+                 the reduced-copy, seven-card and public-hands pins diverge
+                 on them, and the rest is the preregistration's
+                 re-comparison of the first run's drafts.
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  (every event is walked again at each later choice), and
                  adding a seat's zone cards to `_SeatKnowledge.named`
@@ -95,16 +98,28 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  Go Fish pin alone. The refusal pin is red under formatting
                  either class by its name and message, and the Latin-1 pin
                  under printing the record unescaped. Counting decisions
-                 instead of bits reddens the factored pair through
-                 `compare`, both `FACTORED` pins, the one-move pin and the
-                 work pin's value. Summing each decision's log2 in floating
-                 point reddens the fifteen pin and the work pin and leaves
-                 the six pin green. Counting a forced pick as a choice of two
-                 reddens the forced-pick pin and the reduced-copy pin. One
-                 count per Chooser call, or the call's whole pool at each of
-                 its decisions, reddens the one-move pin alone. Leaving
+                 instead of bits reddens both factored pairs through
+                 `compare`, both `FACTORED` and both `KNOWING` pins, the
+                 one-move pin and the work pin's value. Summing each
+                 decision's log2 in floating point reddens the fifteen pins
+                 of both tables, the work pin and the Go Fish pin, and leaves
+                 both six pins green. Counting a forced pick as a choice of
+                 two reddens both forced-pick pins and the reduced-copy pin.
+                 One count per Chooser call, or the call's whole pool at each
+                 of its decisions, reddens the one-move pin alone. Leaving
                  `choice_bits` out of `compare` reddens the reduced-copy pin
-                 and the seven-card Go Fish pin.
+                 and the seven-card Go Fish pin. The unweighted mean over
+                 decisions reddens the knowledge pair through `compare`, both
+                 `KNOWING` pins and the Go Fish pin; so does weighing by the
+                 candidate count instead of its bits. A forced pick weighed
+                 as a choice of two reddens the knowledge forced-pick pin
+                 alone. Summing the weighed bits, or the bits beneath them,
+                 decision by decision in floating point reddens the
+                 `KNOWING` fifteen pin and the Go Fish pin and leaves the six
+                 pin green. Leaving the knowledge out of the weight reddens
+                 both `KNOWING` pins, the public-hands pin and the Go Fish
+                 pin. Rounding the fact to six places reddens both `KNOWING`
+                 pins and the Go Fish pin.
 """
 
 from __future__ import annotations
@@ -262,6 +277,29 @@ CARDS_TWO = CARDS_ONE.replace("game CardsOne", "game CardsTwo").replace(
     "      score[0] := 3 * high + low\n",
 )
 
+#: Each pair of `CARDS_ONE` and a copy asking its number as two questions,
+#: and how many numbers it offers.
+KNOWING = {
+    "6 = 2 x 3": (CARDS_ONE, CARDS_TWO, 6),
+    "15 = 3 x 5": (
+        CARDS_ONE.replace("in 0 .. 5", "in 0 .. 14"),
+        CARDS_TWO.replace("in 0 .. 2", "in 0 .. 4")
+        .replace("in 0 .. 1", "in 0 .. 2")
+        .replace("3 * high", "5 * high"),
+        15,
+    ),
+}
+
+#: `CARDS_ONE` with the second card dealt to a zone of its own, so each seat
+#: shows its one card from `hand`, a forced pick, knowing two.
+FORCED_SHOW = CARDS_ONE.replace(
+    "    hand[player]  : Hand<player>\n",
+    "    hand[player]  : Hand<player>\n    pile[player]  : Hand<player>\n",
+).replace(
+    "    for each player p: deal 1 card from deck to hand[p]\n  }\n  phase showdown",
+    "    for each player p: deal 1 card from deck to pile[p]\n  }\n  phase showdown",
+)
+
 
 def _write(tmp_path: Path, name: str, text: str) -> Path:
     path = tmp_path / name
@@ -334,6 +372,33 @@ def test_what_a_seat_knows_at_a_choice_asked_as_two_factored_questions_agrees(
     assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
     result = compare(one, two)
     assert result.verdict is DifferentialVerdict.AGREES, [c for c in result.comparisons if not c.agrees]
+
+
+@pytest.mark.parametrize("pair", sorted(KNOWING))
+def test_what_a_seat_knows_weighs_by_the_bits_it_chooses_to_the_last_bit(
+    tmp_path: Path, pair: str
+) -> None:
+    whole, cut, options = KNOWING[pair]
+    # Seat 0 picks the number knowing one card; each seat then picks one of
+    # two cards knowing two.
+    expected = math.log2(options**1 * 2**2 * 2**2) / math.log2(options * 2 * 2)
+    for text in (whole, cut):
+        record = extract(_write(tmp_path, "g.cardlang", text), playouts=5, seed_start=0)
+        assert record.status is FactsStatus.OK, record.detail
+        assert {p.known_at_choice for p in record.playouts} == {expected}
+
+
+def test_a_forced_pick_weighs_nothing_in_what_a_seat_knows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from cardlang.pipeline import check_source
+
+    game = check_source(_write(tmp_path, "g.cardlang", FORCED_SHOW))
+    pools = _pool_sizes(monkeypatch)
+    known = [_playout(game, seed).known_at_choice for seed in range(3)]
+    assert sorted(set(pools)) == [1, 6]
+    # Only the number weighs, and seat 0 picks it knowing one card.
+    assert known == [1.0] * 3
 
 
 @pytest.mark.parametrize("pair", sorted(FACTORED))
@@ -497,7 +562,11 @@ def test_go_fish_knowledge_is_held_by_value() -> None:
     from cardlang.pipeline import check_source
 
     game = check_source(GO_FISH)
-    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [13.511111, 12.530612, 12.791667]
+    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [
+        13.731768365822477,
+        12.522646209760097,
+        13.118833514337465,
+    ]
 
 
 def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:
