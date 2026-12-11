@@ -62,6 +62,8 @@ _PARSE_LEVEL_CASES = frozenset(
         # grammar refusing the text, so none of them leaves a tree.
         "syntax_error",
         "syntax_brace_on_the_next_line",
+        "syntax_clause_left_out",
+        "syntax_clause_out_of_place",
         "syntax_colon_for_equals",
         "syntax_eof_inside_block",
         "syntax_extra_close_brace",
