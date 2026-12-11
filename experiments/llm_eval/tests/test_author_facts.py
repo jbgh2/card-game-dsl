@@ -56,6 +56,10 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  whose unrounded quotients part in the last bits, through
                  `compare`. `BONUS_WITH` against `BONUS_WITHOUT` at 100 and
                  at 400 playouts a side, a limit pinned on both sides.
+                 `REDUCED`'s `known_at_choice`, which chooses no bits;
+                 corpus Hearts on one seed, whose product of candidate
+                 counts is past a float's range. The facts `compare`
+                 returns for one record against itself.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
                  refusal. Integer arithmetic for `choice_bits` and
@@ -64,8 +68,9 @@ held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  each log is taken once; `known_at_choice` is rounded to six
                  places.
                  `PlayoutFacts`, the single owner `PLAYOUT_FACTS` is derived
-                 from, for every fact extracted being compared. These pins
-                 witness them.
+                 from, for every fact extracted being in the registry, and
+                 the registry pin, for `compare` comparing the registry
+                 whole. These pins witness them.
 does not prove:  that a playout's whole cost is linear: `derive` copies the
                  seat's log at each choice. The from-scratch comparison
                  shares the seat's names and helpers with the walk, so it
@@ -119,7 +124,12 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  `choice_bits` out of `compare` reddens the reduced-copy pin,
                  the seven-card Go Fish pin and the bonus pin at 400;
                  counting decisions instead of bits reddens the bonus pin at
-                 100. The unweighted mean over
+                 100. Skipping `length_stopped` or `winner_count` in
+                 `compare`, or dropping a field from `PLAYOUT_FACTS`,
+                 reddens the registry pin alone. A playout choosing no bits
+                 given 1.0 reddens the zero-bit pin alone; the product
+                 taken as a float raises OverflowError in the Hearts pin
+                 alone. The unweighted mean over
                  decisions reddens the knowledge pair through `compare`, both
                  `KNOWING` pins and the Go Fish pin; so does weighing by the
                  candidate count instead of its bits. A forced pick weighed
@@ -134,6 +144,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -142,6 +153,7 @@ import pytest
 from .. import author_facts
 from ..author_check import repo_root
 from ..author_facts import (
+    PLAYOUT_FACTS,
     DifferentialVerdict,
     FactsRecord,
     FactsRunner,
@@ -527,6 +539,30 @@ def test_a_forced_pick_adds_no_bits(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     bits = [_playout(game, seed).choice_bits for seed in range(3)]
     assert pools and set(pools) == {1}
     assert bits == [0.0] * 3
+
+
+def test_a_playout_that_chooses_no_bits_knows_nothing_at_its_choices(tmp_path: Path) -> None:
+    from cardlang.pipeline import check_source
+
+    game = check_source(_write(tmp_path, "g.cardlang", REDUCED))
+    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [0.0] * 3
+
+
+def test_a_playout_choosing_past_a_float_still_has_its_bits() -> None:
+    # A Hearts hand chooses more bits than a float's exponent holds as a
+    # product, so the product stays an integer until its log is taken.
+    from cardlang.pipeline import check_source
+
+    facts = _playout(check_source(repo_root() / "docs" / "games" / "hearts.cardlang"), 0)
+    assert facts.choice_bits > 1024
+
+
+def test_compare_compares_every_fact_extracted(tmp_path: Path) -> None:
+    record = extract(_write(tmp_path, "g.cardlang", PICK_ONE), playouts=5, seed_start=0)
+    assert record.status is FactsStatus.OK, record.detail
+    compared = tuple(row.fact for row in compare(record, record).comparisons)
+    assert compared == ("players", "component_set", *PLAYOUT_FACTS)
+    assert set(PLAYOUT_FACTS) == {f.name for f in fields(PlayoutFacts)} - {"seed"}
 
 
 @pytest.fixture(scope="module")

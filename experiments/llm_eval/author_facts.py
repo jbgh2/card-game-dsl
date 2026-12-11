@@ -79,7 +79,10 @@ Establishes: `FactsRecord`, one per file, carrying the table facts and one
 `PlayoutFacts` per seeded playout or the reason there are none; `compare`
 returning a `Differential` whose verdict is one of `DifferentialVerdict`.
 Establishes: every playout fact extracted is compared. Held by: a single
-owner, `PlayoutFacts`, whose fields `PLAYOUT_FACTS` is derived from.
+owner, `PlayoutFacts`, whose fields `PLAYOUT_FACTS` is derived from, for
+the registry; and, for `compare` reading the whole registry and nothing
+else, a pin that the facts it returns are the table facts and then
+`PLAYOUT_FACTS`.
 Establishes: `choice_bits` is log2 of the product of every decision's
 candidate count, so a forced pick adds nothing and decisions whose counts
 multiply to one decision's count add what it adds, to the last bit. Held by:
