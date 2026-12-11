@@ -1,0 +1,2379 @@
+{
+  "created": "2026-11-17T04:28:54Z",
+  "config_path": "experiments/llm_eval/config_authoring.yaml",
+  "config": {
+    "results_dir": "experiments/llm_eval/results_authoring",
+    "round_limit": 8,
+    "attempts": 2,
+    "checker": {
+      "form": "text",
+      "timeout_seconds": 120
+    },
+    "facts": {
+      "playouts": 100,
+      "seed_start": 0,
+      "timeout_seconds": 900
+    },
+    "references": [
+      "docs/authoring.md",
+      "docs/libraries/poker_betting.cardlang",
+      "docs/libraries/smuggling.cardlang",
+      "docs/libraries/stud.cardlang",
+      "docs/games/spades.cardlang",
+      "docs/games/gops.cardlang",
+      "docs/games/cheat.cardlang",
+      "docs/games/five-card-draw.cardlang"
+    ],
+    "games": [
+      {
+        "slug": "hearts",
+        "name": "Hearts",
+        "variant": "the American game for 4 players, as the source's main account gives it: three cards passed left, then right, then across, then a hand with no pass, repeating; shooting the moon as the source's main account has it; hands continue until a player reaches 100 or more, and the lowest total wins",
+        "source_url": "https://www.pagat.com/reverse/hearts.html",
+        "rules_file": "hearts.txt"
+      },
+      {
+        "slug": "go-fish",
+        "name": "Go Fish",
+        "variant": "4 players, 5 cards each; one game, dealt once and played to the finish; the game ends the moment any hand is empty or the stock runs out, and the most books wins",
+        "source_url": "https://www.pagat.com/quartet/gofish.html",
+        "rules_file": "go-fish.txt"
+      },
+      {
+        "slug": "oh-hell",
+        "name": "Oh Hell",
+        "variant": "4 players; 19 hands of 10 cards down to 1 and back up to 10; a card turned up fixes trump; each player bids the exact number of tricks; +1 per trick and +10 for an exact bid; the dealer may not bid the number that makes the bids total the hand size; the highest total wins",
+        "source_url": "https://www.pagat.com/exact/ohhell.html",
+        "rules_file": "oh-hell.txt"
+      },
+      {
+        "slug": "crazy-eights",
+        "name": "Crazy Eights",
+        "variant": "the source's basic game, for 4 players",
+        "source_url": "https://www.pagat.com/eights/crazy8s.html",
+        "rules_file": "crazy-eights.txt"
+      },
+      {
+        "slug": "euchre",
+        "name": "Euchre",
+        "variant": "the source's standard four-player partnership game, 24-card deck, play to 10 points",
+        "source_url": "https://www.pagat.com/euchre/euchre.html",
+        "rules_file": "euchre.txt"
+      }
+    ],
+    "token_budget": {
+      "max_input_tokens": 40000000,
+      "max_output_tokens": 3000000,
+      "max_cost_usd": 40.0,
+      "window": "24h"
+    },
+    "roster": [
+      "frontier",
+      "mid"
+    ],
+    "models": {
+      "frontier": {
+        "kind": "anthropic",
+        "model": "claude-opus-5",
+        "params": {
+          "max_tokens": 16000,
+          "thinking": {
+            "type": "disabled"
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        }
+      },
+      "mid": {
+        "kind": "anthropic",
+        "model": "claude-sonnet-5",
+        "params": {
+          "max_tokens": 16000,
+          "thinking": {
+            "type": "disabled"
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        }
+      }
+    }
+  },
+  "git_head": "ff92fffa71d8642611259bdc7bc55af40cc5a997",
+  "git_dirty": [],
+  "tree": "<repo>",
+  "python": "3.11.15",
+  "checker": {
+    "argv": [
+      "<repo>/.venv/bin/python",
+      "-m",
+      "cardlang",
+      "check",
+      "game.cardlang"
+    ],
+    "form": "text",
+    "imports_cardlang_from": "<repo>",
+    "timeout_seconds": 120.0
+  },
+  "facts": {
+    "playouts": 100,
+    "seed_start": 0,
+    "timeout_seconds": 900.0
+  },
+  "task_sha256": "1f6091f753e1ae2cd4d6854a19dcf7ac2edb9100534a275ed747b900215b2a06",
+  "builder_sha256": "4281b75d8ad550767c16cdad277c424601dc4f43ea8a129ea8564b7328dd11d3",
+  "references": [
+    {
+      "label": "docs/authoring.md",
+      "sha256": "777d677ccbc877d18d0b583b4727049713d07374c81ba3079a4ed6abd5a3bd65"
+    },
+    {
+      "label": "docs/libraries/poker_betting.cardlang",
+      "sha256": "0b6e956aa5d32f068104931b68947ce01b377012b3ba1999e1f995297bce7399"
+    },
+    {
+      "label": "docs/libraries/smuggling.cardlang",
+      "sha256": "9fb5bcb8c559c3cc66e41e62964f90b209e84d9f90de82ae7cc82d24d6ebf54b"
+    },
+    {
+      "label": "docs/libraries/stud.cardlang",
+      "sha256": "42c75d0970cdd72ad87fd35540d8379c79d563b90272d2722b3222cc6f99762f"
+    },
+    {
+      "label": "docs/games/spades.cardlang",
+      "sha256": "5adb21e37bc73cc8db905c314e5690ee97a8af9c5e5e1bbe2535e9397357856d"
+    },
+    {
+      "label": "docs/games/gops.cardlang",
+      "sha256": "cbc4749e4e4ba3690e80100e6b7cca87d906a42ba2bda26c02a154d81339a2ef"
+    },
+    {
+      "label": "docs/games/cheat.cardlang",
+      "sha256": "d1604ad93687cdde5f5481b2049b9d3a9da5473010493a34609041e1050a14e3"
+    },
+    {
+      "label": "docs/games/five-card-draw.cardlang",
+      "sha256": "1137765a9e0eef6b0cf6fd1bf138bc986a88b1cc7a70c94588fefb48719dffc0"
+    }
+  ],
+  "games": [
+    {
+      "slug": "hearts",
+      "held_out": "corpus_withheld",
+      "name": "Hearts",
+      "variant": "the American game for 4 players, as the source's main account gives it: three cards passed left, then right, then across, then a hand with no pass, repeating; shooting the moon as the source's main account has it; hands continue until a player reaches 100 or more, and the lowest total wins",
+      "source_url": "https://www.pagat.com/reverse/hearts.html",
+      "rules_file": "<rules-dir>/hearts.txt",
+      "rules_sha256": "1a287e3f829cdc5748f7f224fb60ec7f6f9f25b1063c91c850a043451eff0f9f",
+      "withheld": [
+        "docs/games/hearts.cardlang",
+        "docs/games/hearts.md"
+      ]
+    },
+    {
+      "slug": "go-fish",
+      "held_out": "corpus_withheld",
+      "name": "Go Fish",
+      "variant": "4 players, 5 cards each; one game, dealt once and played to the finish; the game ends the moment any hand is empty or the stock runs out, and the most books wins",
+      "source_url": "https://www.pagat.com/quartet/gofish.html",
+      "rules_file": "<rules-dir>/go-fish.txt",
+      "rules_sha256": "71c60e47085dcdb5d717f27e9ed3c8ea4cc880164a2fbf3614fbf0cbc0b1ae3f",
+      "withheld": [
+        "docs/games/go-fish.cardlang",
+        "docs/games/go-fish.md"
+      ]
+    },
+    {
+      "slug": "oh-hell",
+      "held_out": "corpus_withheld",
+      "name": "Oh Hell",
+      "variant": "4 players; 19 hands of 10 cards down to 1 and back up to 10; a card turned up fixes trump; each player bids the exact number of tricks; +1 per trick and +10 for an exact bid; the dealer may not bid the number that makes the bids total the hand size; the highest total wins",
+      "source_url": "https://www.pagat.com/exact/ohhell.html",
+      "rules_file": "<rules-dir>/oh-hell.txt",
+      "rules_sha256": "c4c303d55a5807ec4234260af1b451f27ac841d8fd5a335a88e72f7de39acc74",
+      "withheld": [
+        "docs/games/oh-hell.cardlang",
+        "docs/games/oh-hell.md"
+      ]
+    },
+    {
+      "slug": "crazy-eights",
+      "held_out": "candidate",
+      "name": "Crazy Eights",
+      "variant": "the source's basic game, for 4 players",
+      "source_url": "https://www.pagat.com/eights/crazy8s.html",
+      "rules_file": "<rules-dir>/crazy-eights.txt",
+      "rules_sha256": "33792359198d45047bdab4208c34eb55c18431e86e74467650163f20c3f479a3",
+      "withheld": []
+    },
+    {
+      "slug": "euchre",
+      "held_out": "candidate",
+      "name": "Euchre",
+      "variant": "the source's standard four-player partnership game, 24-card deck, play to 10 points",
+      "source_url": "https://www.pagat.com/euchre/euchre.html",
+      "rules_file": "<rules-dir>/euchre.txt",
+      "rules_sha256": "dd9d39ff5c8c43e1287c96bbf79fe1c5a5ccf61101946ab5056983e59ea458a7",
+      "withheld": []
+    }
+  ],
+  "models": {
+    "frontier": {
+      "kind": "anthropic",
+      "model": "claude-opus-5",
+      "params": {
+        "max_tokens": 16000,
+        "thinking": {
+          "type": "disabled"
+        },
+        "output_config": {
+          "effort": "high"
+        }
+      }
+    },
+    "mid": {
+      "kind": "anthropic",
+      "model": "claude-sonnet-5",
+      "params": {
+        "max_tokens": 16000,
+        "thinking": {
+          "type": "disabled"
+        },
+        "output_config": {
+          "effort": "high"
+        }
+      }
+    }
+  },
+  "reference_facts": {
+    "docs/games/hearts.cardlang": {
+      "status": "ok",
+      "players": 4,
+      "component_set": "standard52",
+      "playouts": [
+        {
+          "seed": 0,
+          "choices": 567,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.828924
+        },
+        {
+          "seed": 1,
+          "choices": 571,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.838879
+        },
+        {
+          "seed": 2,
+          "choices": 541,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.695009
+        },
+        {
+          "seed": 3,
+          "choices": 630,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.077778
+        },
+        {
+          "seed": 4,
+          "choices": 627,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.052632
+        },
+        {
+          "seed": 5,
+          "choices": 477,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.45283
+        },
+        {
+          "seed": 6,
+          "choices": 630,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.042857
+        },
+        {
+          "seed": 7,
+          "choices": 684,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.150585
+        },
+        {
+          "seed": 8,
+          "choices": 585,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.782906
+        },
+        {
+          "seed": 9,
+          "choices": 499,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.52505
+        },
+        {
+          "seed": 10,
+          "choices": 680,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.180882
+        },
+        {
+          "seed": 11,
+          "choices": 633,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.006319
+        },
+        {
+          "seed": 12,
+          "choices": 630,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.007937
+        },
+        {
+          "seed": 13,
+          "choices": 580,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.924138
+        },
+        {
+          "seed": 14,
+          "choices": 542,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.760148
+        },
+        {
+          "seed": 15,
+          "choices": 582,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.840206
+        },
+        {
+          "seed": 16,
+          "choices": 578,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.82699
+        },
+        {
+          "seed": 17,
+          "choices": 634,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.031546
+        },
+        {
+          "seed": 18,
+          "choices": 487,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.531828
+        },
+        {
+          "seed": 19,
+          "choices": 578,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.868512
+        },
+        {
+          "seed": 20,
+          "choices": 540,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.642593
+        },
+        {
+          "seed": 21,
+          "choices": 442,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.142534
+        },
+        {
+          "seed": 22,
+          "choices": 680,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.210294
+        },
+        {
+          "seed": 23,
+          "choices": 491,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.490835
+        },
+        {
+          "seed": 24,
+          "choices": 299,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.959866
+        },
+        {
+          "seed": 25,
+          "choices": 632,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.041139
+        },
+        {
+          "seed": 26,
+          "choices": 688,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.28343
+        },
+        {
+          "seed": 27,
+          "choices": 435,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.149425
+        },
+        {
+          "seed": 28,
+          "choices": 490,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.510204
+        },
+        {
+          "seed": 29,
+          "choices": 682,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.218475
+        },
+        {
+          "seed": 30,
+          "choices": 539,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.790353
+        },
+        {
+          "seed": 31,
+          "choices": 340,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.444118
+        },
+        {
+          "seed": 32,
+          "choices": 630,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.006349
+        },
+        {
+          "seed": 33,
+          "choices": 580,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.922414
+        },
+        {
+          "seed": 34,
+          "choices": 433,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.055427
+        },
+        {
+          "seed": 35,
+          "choices": 441,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.1678
+        },
+        {
+          "seed": 36,
+          "choices": 629,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.050874
+        },
+        {
+          "seed": 37,
+          "choices": 635,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.053543
+        },
+        {
+          "seed": 38,
+          "choices": 626,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.004792
+        },
+        {
+          "seed": 39,
+          "choices": 535,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.771963
+        },
+        {
+          "seed": 40,
+          "choices": 588,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.935374
+        },
+        {
+          "seed": 41,
+          "choices": 691,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.2822
+        },
+        {
+          "seed": 42,
+          "choices": 632,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.155063
+        },
+        {
+          "seed": 43,
+          "choices": 631,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.11252
+        },
+        {
+          "seed": 44,
+          "choices": 388,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.835052
+        },
+        {
+          "seed": 45,
+          "choices": 690,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.166667
+        },
+        {
+          "seed": 46,
+          "choices": 733,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.358799
+        },
+        {
+          "seed": 47,
+          "choices": 629,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.017488
+        },
+        {
+          "seed": 48,
+          "choices": 540,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.67963
+        },
+        {
+          "seed": 49,
+          "choices": 539,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.818182
+        },
+        {
+          "seed": 50,
+          "choices": 436,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.139908
+        },
+        {
+          "seed": 51,
+          "choices": 633,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.053712
+        },
+        {
+          "seed": 52,
+          "choices": 627,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.017544
+        },
+        {
+          "seed": 53,
+          "choices": 547,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.669104
+        },
+        {
+          "seed": 54,
+          "choices": 730,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.319178
+        },
+        {
+          "seed": 55,
+          "choices": 444,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.155405
+        },
+        {
+          "seed": 56,
+          "choices": 434,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.147465
+        },
+        {
+          "seed": 57,
+          "choices": 489,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.566462
+        },
+        {
+          "seed": 58,
+          "choices": 627,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.046252
+        },
+        {
+          "seed": 59,
+          "choices": 437,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.091533
+        },
+        {
+          "seed": 60,
+          "choices": 679,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.145803
+        },
+        {
+          "seed": 61,
+          "choices": 541,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.696858
+        },
+        {
+          "seed": 62,
+          "choices": 632,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.09019
+        },
+        {
+          "seed": 63,
+          "choices": 494,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.510121
+        },
+        {
+          "seed": 64,
+          "choices": 584,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.89726
+        },
+        {
+          "seed": 65,
+          "choices": 551,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.774955
+        },
+        {
+          "seed": 66,
+          "choices": 495,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.60202
+        },
+        {
+          "seed": 67,
+          "choices": 552,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.740942
+        },
+        {
+          "seed": 68,
+          "choices": 585,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.97265
+        },
+        {
+          "seed": 69,
+          "choices": 621,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.041868
+        },
+        {
+          "seed": 70,
+          "choices": 628,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.057325
+        },
+        {
+          "seed": 71,
+          "choices": 686,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.154519
+        },
+        {
+          "seed": 72,
+          "choices": 576,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.939236
+        },
+        {
+          "seed": 73,
+          "choices": 575,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.913043
+        },
+        {
+          "seed": 74,
+          "choices": 583,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.852487
+        },
+        {
+          "seed": 75,
+          "choices": 440,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.290909
+        },
+        {
+          "seed": 76,
+          "choices": 639,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.067293
+        },
+        {
+          "seed": 77,
+          "choices": 579,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.88601
+        },
+        {
+          "seed": 78,
+          "choices": 680,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.248529
+        },
+        {
+          "seed": 79,
+          "choices": 686,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.231778
+        },
+        {
+          "seed": 80,
+          "choices": 487,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.453799
+        },
+        {
+          "seed": 81,
+          "choices": 629,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.101749
+        },
+        {
+          "seed": 82,
+          "choices": 534,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.752809
+        },
+        {
+          "seed": 83,
+          "choices": 634,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.082019
+        },
+        {
+          "seed": 84,
+          "choices": 575,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.871304
+        },
+        {
+          "seed": 85,
+          "choices": 542,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.826568
+        },
+        {
+          "seed": 86,
+          "choices": 579,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.880829
+        },
+        {
+          "seed": 87,
+          "choices": 579,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.918826
+        },
+        {
+          "seed": 88,
+          "choices": 632,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.031646
+        },
+        {
+          "seed": 89,
+          "choices": 592,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.883446
+        },
+        {
+          "seed": 90,
+          "choices": 572,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 49.858392
+        },
+        {
+          "seed": 91,
+          "choices": 636,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.143082
+        },
+        {
+          "seed": 92,
+          "choices": 485,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.389691
+        },
+        {
+          "seed": 93,
+          "choices": 533,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.727955
+        },
+        {
+          "seed": 94,
+          "choices": 538,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.782528
+        },
+        {
+          "seed": 95,
+          "choices": 393,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.750636
+        },
+        {
+          "seed": 96,
+          "choices": 732,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 50.333333
+        },
+        {
+          "seed": 97,
+          "choices": 576,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.965278
+        },
+        {
+          "seed": 98,
+          "choices": 576,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 49.822917
+        },
+        {
+          "seed": 99,
+          "choices": 579,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 49.936097
+        }
+      ],
+      "detail": "",
+      "wall_seconds": 79.71
+    },
+    "docs/games/go-fish.cardlang": {
+      "status": "ok",
+      "players": 4,
+      "component_set": "standard52",
+      "playouts": [
+        {
+          "seed": 0,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.511111
+        },
+        {
+          "seed": 1,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.530612
+        },
+        {
+          "seed": 2,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.791667
+        },
+        {
+          "seed": 3,
+          "choices": 52,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 16.788462
+        },
+        {
+          "seed": 4,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 12.645833
+        },
+        {
+          "seed": 5,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.0
+        },
+        {
+          "seed": 6,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.288889
+        },
+        {
+          "seed": 7,
+          "choices": 44,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 10.409091
+        },
+        {
+          "seed": 8,
+          "choices": 43,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.511628
+        },
+        {
+          "seed": 9,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 12.979167
+        },
+        {
+          "seed": 10,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.122449
+        },
+        {
+          "seed": 11,
+          "choices": 40,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 11.25
+        },
+        {
+          "seed": 12,
+          "choices": 52,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 13.557692
+        },
+        {
+          "seed": 13,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.0625
+        },
+        {
+          "seed": 14,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 13.326087
+        },
+        {
+          "seed": 15,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.066667
+        },
+        {
+          "seed": 16,
+          "choices": 43,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.697674
+        },
+        {
+          "seed": 17,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.0
+        },
+        {
+          "seed": 18,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 11.511111
+        },
+        {
+          "seed": 19,
+          "choices": 51,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.686275
+        },
+        {
+          "seed": 20,
+          "choices": 54,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 15.222222
+        },
+        {
+          "seed": 21,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 4,
+          "known_at_choice": 13.659574
+        },
+        {
+          "seed": 22,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.688889
+        },
+        {
+          "seed": 23,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.652174
+        },
+        {
+          "seed": 24,
+          "choices": 52,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 14.807692
+        },
+        {
+          "seed": 25,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 10.787234
+        },
+        {
+          "seed": 26,
+          "choices": 42,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.619048
+        },
+        {
+          "seed": 27,
+          "choices": 42,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 12.47619
+        },
+        {
+          "seed": 28,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 3,
+          "known_at_choice": 13.347826
+        },
+        {
+          "seed": 29,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 16.021739
+        },
+        {
+          "seed": 30,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.212766
+        },
+        {
+          "seed": 31,
+          "choices": 54,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.314815
+        },
+        {
+          "seed": 32,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 14.458333
+        },
+        {
+          "seed": 33,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.0
+        },
+        {
+          "seed": 34,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 15.488889
+        },
+        {
+          "seed": 35,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.0
+        },
+        {
+          "seed": 36,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.488889
+        },
+        {
+          "seed": 37,
+          "choices": 54,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.462963
+        },
+        {
+          "seed": 38,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.826087
+        },
+        {
+          "seed": 39,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 14.66
+        },
+        {
+          "seed": 40,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.125
+        },
+        {
+          "seed": 41,
+          "choices": 51,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.392157
+        },
+        {
+          "seed": 42,
+          "choices": 44,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 11.863636
+        },
+        {
+          "seed": 43,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.23913
+        },
+        {
+          "seed": 44,
+          "choices": 53,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 16.641509
+        },
+        {
+          "seed": 45,
+          "choices": 53,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.886792
+        },
+        {
+          "seed": 46,
+          "choices": 44,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 10.954545
+        },
+        {
+          "seed": 47,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.959184
+        },
+        {
+          "seed": 48,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 17.355556
+        },
+        {
+          "seed": 49,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.78
+        },
+        {
+          "seed": 50,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.108696
+        },
+        {
+          "seed": 51,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.2
+        },
+        {
+          "seed": 52,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.133333
+        },
+        {
+          "seed": 53,
+          "choices": 41,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.634146
+        },
+        {
+          "seed": 54,
+          "choices": 44,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 10.704545
+        },
+        {
+          "seed": 55,
+          "choices": 41,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.243902
+        },
+        {
+          "seed": 56,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.18
+        },
+        {
+          "seed": 57,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 11.23913
+        },
+        {
+          "seed": 58,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.866667
+        },
+        {
+          "seed": 59,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 11.489796
+        },
+        {
+          "seed": 60,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 13.595745
+        },
+        {
+          "seed": 61,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.0625
+        },
+        {
+          "seed": 62,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 12.3125
+        },
+        {
+          "seed": 63,
+          "choices": 44,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.431818
+        },
+        {
+          "seed": 64,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.583333
+        },
+        {
+          "seed": 65,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.645833
+        },
+        {
+          "seed": 66,
+          "choices": 53,
+          "length_stopped": 0,
+          "winner_count": 3,
+          "known_at_choice": 16.320755
+        },
+        {
+          "seed": 67,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.96
+        },
+        {
+          "seed": 68,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.511111
+        },
+        {
+          "seed": 69,
+          "choices": 54,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.444444
+        },
+        {
+          "seed": 70,
+          "choices": 51,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 16.921569
+        },
+        {
+          "seed": 71,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.42
+        },
+        {
+          "seed": 72,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.92
+        },
+        {
+          "seed": 73,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 16.282609
+        },
+        {
+          "seed": 74,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.375
+        },
+        {
+          "seed": 75,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.854167
+        },
+        {
+          "seed": 76,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.02
+        },
+        {
+          "seed": 77,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 3,
+          "known_at_choice": 13.217391
+        },
+        {
+          "seed": 78,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.958333
+        },
+        {
+          "seed": 79,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.666667
+        },
+        {
+          "seed": 80,
+          "choices": 44,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 10.409091
+        },
+        {
+          "seed": 81,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.680851
+        },
+        {
+          "seed": 82,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.680851
+        },
+        {
+          "seed": 83,
+          "choices": 52,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.403846
+        },
+        {
+          "seed": 84,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.93617
+        },
+        {
+          "seed": 85,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.645833
+        },
+        {
+          "seed": 86,
+          "choices": 42,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 11.619048
+        },
+        {
+          "seed": 87,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 14.73913
+        },
+        {
+          "seed": 88,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.673913
+        },
+        {
+          "seed": 89,
+          "choices": 46,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.608696
+        },
+        {
+          "seed": 90,
+          "choices": 47,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 10.957447
+        },
+        {
+          "seed": 91,
+          "choices": 50,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.46
+        },
+        {
+          "seed": 92,
+          "choices": 53,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 15.754717
+        },
+        {
+          "seed": 93,
+          "choices": 52,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 14.980769
+        },
+        {
+          "seed": 94,
+          "choices": 49,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.061224
+        },
+        {
+          "seed": 95,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 12.354167
+        },
+        {
+          "seed": 96,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 11.854167
+        },
+        {
+          "seed": 97,
+          "choices": 52,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.596154
+        },
+        {
+          "seed": 98,
+          "choices": 48,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 12.9375
+        },
+        {
+          "seed": 99,
+          "choices": 45,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 13.488889
+        }
+      ],
+      "detail": "",
+      "wall_seconds": 13.691
+    },
+    "docs/games/oh-hell.cardlang": {
+      "status": "ok",
+      "players": 4,
+      "component_set": "standard52",
+      "playouts": [
+        {
+          "seed": 0,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.569767
+        },
+        {
+          "seed": 1,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.476608
+        },
+        {
+          "seed": 2,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.311047
+        },
+        {
+          "seed": 3,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.318966
+        },
+        {
+          "seed": 4,
+          "choices": 340,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.408824
+        },
+        {
+          "seed": 5,
+          "choices": 354,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.336158
+        },
+        {
+          "seed": 6,
+          "choices": 349,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.464183
+        },
+        {
+          "seed": 7,
+          "choices": 341,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.668622
+        },
+        {
+          "seed": 8,
+          "choices": 355,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.183099
+        },
+        {
+          "seed": 9,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.540698
+        },
+        {
+          "seed": 10,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.514451
+        },
+        {
+          "seed": 11,
+          "choices": 343,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.361516
+        },
+        {
+          "seed": 12,
+          "choices": 353,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.481586
+        },
+        {
+          "seed": 13,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.589595
+        },
+        {
+          "seed": 14,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.59593
+        },
+        {
+          "seed": 15,
+          "choices": 353,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.311615
+        },
+        {
+          "seed": 16,
+          "choices": 338,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.073964
+        },
+        {
+          "seed": 17,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.612717
+        },
+        {
+          "seed": 18,
+          "choices": 331,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.555891
+        },
+        {
+          "seed": 19,
+          "choices": 352,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.431818
+        },
+        {
+          "seed": 20,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.186782
+        },
+        {
+          "seed": 21,
+          "choices": 365,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.139726
+        },
+        {
+          "seed": 22,
+          "choices": 350,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.085714
+        },
+        {
+          "seed": 23,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.037037
+        },
+        {
+          "seed": 24,
+          "choices": 340,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.532353
+        },
+        {
+          "seed": 25,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.659942
+        },
+        {
+          "seed": 26,
+          "choices": 349,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.438395
+        },
+        {
+          "seed": 27,
+          "choices": 345,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.107246
+        },
+        {
+          "seed": 28,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.512968
+        },
+        {
+          "seed": 29,
+          "choices": 357,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.179272
+        },
+        {
+          "seed": 30,
+          "choices": 336,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.794643
+        },
+        {
+          "seed": 31,
+          "choices": 338,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.943787
+        },
+        {
+          "seed": 32,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.606936
+        },
+        {
+          "seed": 33,
+          "choices": 343,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.533528
+        },
+        {
+          "seed": 34,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.634503
+        },
+        {
+          "seed": 35,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.438596
+        },
+        {
+          "seed": 36,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.327485
+        },
+        {
+          "seed": 37,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.025937
+        },
+        {
+          "seed": 38,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.645533
+        },
+        {
+          "seed": 39,
+          "choices": 366,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.303279
+        },
+        {
+          "seed": 40,
+          "choices": 360,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.630556
+        },
+        {
+          "seed": 41,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.589595
+        },
+        {
+          "seed": 42,
+          "choices": 355,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.808451
+        },
+        {
+          "seed": 43,
+          "choices": 350,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.568571
+        },
+        {
+          "seed": 44,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.593567
+        },
+        {
+          "seed": 45,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.037037
+        },
+        {
+          "seed": 46,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.948718
+        },
+        {
+          "seed": 47,
+          "choices": 337,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.649852
+        },
+        {
+          "seed": 48,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.962963
+        },
+        {
+          "seed": 49,
+          "choices": 345,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.449275
+        },
+        {
+          "seed": 50,
+          "choices": 353,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.322946
+        },
+        {
+          "seed": 51,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.735465
+        },
+        {
+          "seed": 52,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.244957
+        },
+        {
+          "seed": 53,
+          "choices": 356,
+          "length_stopped": 0,
+          "winner_count": 2,
+          "known_at_choice": 48.61236
+        },
+        {
+          "seed": 54,
+          "choices": 345,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.382609
+        },
+        {
+          "seed": 55,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.144092
+        },
+        {
+          "seed": 56,
+          "choices": 335,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.629851
+        },
+        {
+          "seed": 57,
+          "choices": 343,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.734694
+        },
+        {
+          "seed": 58,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.361823
+        },
+        {
+          "seed": 59,
+          "choices": 341,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.13783
+        },
+        {
+          "seed": 60,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.298851
+        },
+        {
+          "seed": 61,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.627168
+        },
+        {
+          "seed": 62,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.548851
+        },
+        {
+          "seed": 63,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.20977
+        },
+        {
+          "seed": 64,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.279202
+        },
+        {
+          "seed": 65,
+          "choices": 345,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.426087
+        },
+        {
+          "seed": 66,
+          "choices": 339,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.141593
+        },
+        {
+          "seed": 67,
+          "choices": 343,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.460641
+        },
+        {
+          "seed": 68,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.060519
+        },
+        {
+          "seed": 69,
+          "choices": 343,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.489796
+        },
+        {
+          "seed": 70,
+          "choices": 340,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.1
+        },
+        {
+          "seed": 71,
+          "choices": 350,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.7
+        },
+        {
+          "seed": 72,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.489914
+        },
+        {
+          "seed": 73,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.132184
+        },
+        {
+          "seed": 74,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.526163
+        },
+        {
+          "seed": 75,
+          "choices": 360,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.608333
+        },
+        {
+          "seed": 76,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.555233
+        },
+        {
+          "seed": 77,
+          "choices": 353,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.090652
+        },
+        {
+          "seed": 78,
+          "choices": 338,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.204142
+        },
+        {
+          "seed": 79,
+          "choices": 340,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.558824
+        },
+        {
+          "seed": 80,
+          "choices": 339,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.59587
+        },
+        {
+          "seed": 81,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.584302
+        },
+        {
+          "seed": 82,
+          "choices": 346,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.578035
+        },
+        {
+          "seed": 83,
+          "choices": 352,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.346591
+        },
+        {
+          "seed": 84,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.427326
+        },
+        {
+          "seed": 85,
+          "choices": 336,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.595238
+        },
+        {
+          "seed": 86,
+          "choices": 347,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.841499
+        },
+        {
+          "seed": 87,
+          "choices": 351,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.492877
+        },
+        {
+          "seed": 88,
+          "choices": 339,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.067847
+        },
+        {
+          "seed": 89,
+          "choices": 350,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.474286
+        },
+        {
+          "seed": 90,
+          "choices": 349,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.297994
+        },
+        {
+          "seed": 91,
+          "choices": 341,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.351906
+        },
+        {
+          "seed": 92,
+          "choices": 357,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.806723
+        },
+        {
+          "seed": 93,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.241379
+        },
+        {
+          "seed": 94,
+          "choices": 350,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.737143
+        },
+        {
+          "seed": 95,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 47.853801
+        },
+        {
+          "seed": 96,
+          "choices": 344,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.764535
+        },
+        {
+          "seed": 97,
+          "choices": 348,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.574713
+        },
+        {
+          "seed": 98,
+          "choices": 342,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.350877
+        },
+        {
+          "seed": 99,
+          "choices": 354,
+          "length_stopped": 0,
+          "winner_count": 1,
+          "known_at_choice": 48.531073
+        }
+      ],
+      "detail": "",
+      "wall_seconds": 50.431
+    }
+  },
+  "stopped": null
+}
