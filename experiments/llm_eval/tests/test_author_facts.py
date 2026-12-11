@@ -7,15 +7,45 @@ under other seeds, and with a copy whose zones are renamed and whose layout
 is redone. Then the files it must refuse: a reduced deal, a different
 variant, and hands made public, the last being the fact the language exists
 to derive.
+
+Completeness ledger (decisions.md "Closed-domain completeness")
+---------------------------------------------------------------
+property:        a playout walks each observation event a seat is shown at
+                 most once: the events spelled over a playout are exactly
+                 the events in each seat's log at its last choice, so the
+                 work of `known_at_choice` is linear in the log, not in the
+                 log times the choices; and the count it takes at every
+                 choice is the count `_known_identities` takes from scratch.
+domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
+                 a hand and named as they land face up) and of Go Fish, on
+                 several seeds; and a hand-built pair of views in which a
+                 card leaves the seat's zones with no event naming it, which
+                 neither game above shows: each names every card a seat
+                 holds in that seat's log.
+held by:         a single owner, `_SeatKnowledge`, the one reader of a log
+                 at a choice. These pins witness it.
+does not prove:  that a playout's whole cost is linear: `derive` copies the
+                 seat's log at each choice. Nor that the walk names every
+                 card a log carries: the hand-built view pins that, and the
+                 corpus agreeing with the from-scratch walk.
+red under:       not advancing `_SeatKnowledge.read` reddens the work pin
+                 (every event is walked again at each later choice), and
+                 adding a seat's zone cards to `_SeatKnowledge.named`
+                 reddens the hand-built pin (a card that left the hand
+                 unnamed stays counted); the playout pins stay green under
+                 it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import fields
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from .. import author_facts
 from ..author_check import repo_root
 from ..author_facts import (
     PLAYOUT_FACTS,
@@ -25,6 +55,7 @@ from ..author_facts import (
     FactsStatus,
     PlayoutFacts,
     _known_identities,
+    _playout,
     compare,
     extract,
     ks_two_sample,
@@ -32,6 +63,12 @@ from ..author_facts import (
 from .test_author_check import HIGH_CARD
 
 GO_FISH = repo_root() / "docs" / "games" / "go-fish.cardlang"
+
+_SHOW_ONE = "    each player simultaneously:\n      move chosen 1 card from hand[player] to shown[player]\n"
+
+#: HighCard dealing five and showing four, one at a time: every seat makes
+#: several choices, each after the log has grown.
+SEQUENTIAL = HIGH_CARD.replace("deal 2 cards", "deal 5 cards").replace(_SHOW_ONE, _SHOW_ONE * 4)
 
 #: HighCard with every zone renamed and the file laid out differently: the
 #: same game, so every fact must agree.
@@ -160,3 +197,71 @@ def test_a_seat_knows_the_cards_its_log_names_as_well_as_those_it_sees() -> None
     # Two in the hand and one more the log names; the hand's ace is not
     # counted twice, and a word that is no card is not a card.
     assert _known_identities(view, names) == 3
+
+
+def test_a_playout_reads_each_observation_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from cardlang.openspiel import infostate
+    from cardlang.pipeline import check_source
+    from cardlang.runtime.observe import EVENT_KINDS, ObservationEvent
+
+    spelled = [0]
+    for kind in EVENT_KINDS.values():
+
+        def counting(event: Any, _spell: Any = kind.spelled) -> Any:
+            spelled[0] += 1
+            return _spell(event)
+
+        monkeypatch.setattr(kind, "spelled", counting)
+    at_last_choice: dict[int, int] = {}
+    derive = infostate.derive
+
+    def holding(player: int, rs: Any, log: Sequence[ObservationEvent]) -> Any:
+        at_last_choice[player] = len(log)
+        return derive(player, rs, log)
+
+    monkeypatch.setattr(infostate, "derive", holding)
+    game = check_source(_write(tmp_path, "g.cardlang", SEQUENTIAL))
+    facts = _playout(game, 0)
+    assert facts.choices == 8
+    assert sum(at_last_choice.values()) > 0
+    assert spelled[0] == sum(at_last_choice.values())
+
+
+@pytest.mark.parametrize("source", ["sequential", "go-fish"])
+def test_the_count_at_every_choice_is_the_count_from_scratch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, source: str
+) -> None:
+    from cardlang.pipeline import check_source
+
+    path = GO_FISH if source == "go-fish" else _write(tmp_path, "g.cardlang", SEQUENTIAL)
+    game = check_source(path)
+    knowledge = author_facts._SeatKnowledge
+    known = knowledge.known
+    compared = [0]
+
+    def checked(self: Any, view: Any) -> int:
+        count = known(self, view)
+        assert count == _known_identities(view, self.names)
+        compared[0] += 1
+        return count
+
+    monkeypatch.setattr(knowledge, "known", checked)
+    choices = sum(_playout(game, seed).choices for seed in range(5))
+    assert compared[0] == choices > 0
+
+
+def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:
+    from cardlang.openspiel.infostate import SeatView
+    from cardlang.runtime.values import Card
+
+    names = frozenset({"A♠", "2♥"})
+    holding = SeatView(player=0, zones=(("hand[0]", (Card("A", "spades"),)),), state=(), obs_log=())
+    emptied = SeatView(player=0, zones=(("hand[0]", ()),), state=(), obs_log=())
+    seat = author_facts._SeatKnowledge(names)
+    assert [seat.known(holding), seat.known(emptied)] == [
+        _known_identities(holding, names),
+        _known_identities(emptied, names),
+    ] == [1, 0]
+

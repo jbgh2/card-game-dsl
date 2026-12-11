@@ -49,6 +49,11 @@ refusal as `refused`, never as facts).
 Establishes: `FactsRecord`, one per file, carrying the table facts and one
 `PlayoutFacts` per seeded playout or the reason there are none; `compare`
 returning a `Differential` whose verdict is one of `DifferentialVerdict`.
+Establishes: a playout walks each observation event a seat is shown at most
+once (`_SeatKnowledge`), and the count it takes at each choice is the count
+`_known_identities` takes from the whole view. Held by: a single owner, the
+one reader of a log at a choice, and the pins in
+experiments/llm_eval/tests/test_author_facts.py.
 Illegal after: reading a returns vector as a fact (two faithful encodings may
 score on different scales), and comparing two files' playouts line by line.
 """
@@ -62,7 +67,7 @@ import random
 import subprocess
 import sys
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -142,27 +147,50 @@ class FactsRecord:
 # --- extraction (runs inside the subprocess) -------------------------------
 
 
-def _known_identities(view: Any, names: frozenset[str]) -> int:
-    """Distinct card identities a seat view shows: its zones' identity views,
-    and every card name its observation log carries."""
-    seen: set[str] = set()
-    for _label, zone in view.zones:
-        if isinstance(zone, tuple):
-            seen.update(str(card) for card in zone)
+def _shown(view: Any) -> set[str]:
+    """The card identities a seat view's zones show."""
+    return {str(card) for _label, zone in view.zones if isinstance(zone, tuple) for card in zone}
+
+
+def _name_cards(events: Iterable[Any], names: frozenset[str], into: set[str]) -> None:
+    """Add to `into` every card name the `events` carry."""
 
     def walk(value: Any) -> None:
         if isinstance(value, str):
             if value in names:
-                seen.add(value)
+                into.add(value)
         elif isinstance(value, (tuple, list, frozenset, set)):
             for item in value:
                 walk(item)
         elif type(value).__name__ == "Card":
-            seen.add(str(value))
+            into.add(str(value))
 
-    for event in view.obs_log:
+    for event in events:
         walk(event.spelled())
+
+
+def _known_identities(view: Any, names: frozenset[str]) -> int:
+    """Distinct card identities a seat view shows: its zones' identity views,
+    and every card name its observation log carries."""
+    seen = _shown(view)
+    _name_cards(view.obs_log, names, seen)
     return len(seen)
+
+
+@dataclass
+class _SeatKnowledge:
+    """One seat's `_known_identities` across a playout, its log read forward:
+    each event is walked once, at the seat's first choice after it arrives.
+    Each view it is given is the same seat's, its log extending the last."""
+
+    names: frozenset[str]
+    named: set[str] = field(default_factory=set)
+    read: int = 0
+
+    def known(self, view: Any) -> int:
+        _name_cards(view.obs_log[self.read :], self.names, self.named)
+        self.read = len(view.obs_log)
+        return len(self.named | _shown(view))
 
 
 def _all_card_names(rs: Any) -> frozenset[str]:
@@ -187,7 +215,7 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
     play_uniformly = random_chooser(rng)
     logs: dict[int, list[ObservationEvent]] = {p: [] for p in range(seats)}
     world: list[Any] = []
-    names: list[frozenset[str]] = []
+    knowledge: dict[int, _SeatKnowledge] = {}
     counts = {"choices": 0, "known": 0}
 
     def observe(player: int, event: ObservationEvent) -> None:
@@ -195,7 +223,8 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
 
     def hold(rs: Any) -> None:
         world.append(rs)
-        names.append(_all_card_names(rs))
+        names = _all_card_names(rs)
+        knowledge.update({p: _SeatKnowledge(names) for p in range(seats)})
 
     def choose(player: int, candidates: list[Any], count: int) -> list[Any]:
         taken = iter(play_uniformly(player, candidates, count))
@@ -203,9 +232,7 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
         def decide(actor: int, pool: list[Any]) -> Any:
             if len(pool) >= 2:
                 counts["choices"] += 1
-                counts["known"] += _known_identities(
-                    derive(actor, world[0], logs[actor]), names[0]
-                )
+                counts["known"] += knowledge[actor].known(derive(actor, world[0], logs[actor]))
             return next(taken)
 
         return sequential_decisions(player, candidates, count, decide)
