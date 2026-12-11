@@ -430,13 +430,15 @@ domains and how the offer becomes OpenSpiel actions are
 **A trick can follow the game's own Trick Order rather than the printed
 suits.** A trick round names its trump suit, if it has one, in a `trump`
 clause, and a card follows by its printed suit. Where a card's part in the
-trick is not its printed suit, a queen that is always a trump or a jack that
-joins the trump suit, the game states its
+trick is not its printed suit, a queen that is a trump whatever suit it is
+printed in or a card that follows no suit at all, the game states its
 [Trick Order](glossary/trick-order.md) as three functions:
 `is_trump(card)`; `follow_class(card)`, the class a card follows as, its
 printed suit unless the game answers otherwise; and `card_strength(card)`,
 higher beating lower, `rank_value(card)` unless the game answers otherwise.
-The trick round then names `winner highest_by_trick_order`. The standard
+The trick round then names `winner highest_by_trick_order` in place of its
+`trump` clause and winner, since a game with a Trick Order may name no other
+trump or winner on a trick round. The standard
 library's `MustFollowSuit` still reads the printed suit, so such a game
 writes its own follow `rule` over `follows_lead(card, trick_pile)`, the
 winner's own test of whether a card follows the lead. The answers are facts
