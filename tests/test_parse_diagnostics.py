@@ -1059,12 +1059,12 @@ SENTENCE, REFUSED, PARSES = "sentence", "refused", "parses"
 _CONSTRUCT_ENDED = (
     "a clause written after a construct that may end there is read as the "
     "start of what follows it, so no construct is held where the refusal "
-    "falls (issue #TBD, to be filed by the operator)"
+    "falls (issue #1167)"
 )
 _LEFT_OUT_LAST = (
     "a required last clause left out, with no body after it, is refused at "
     "the word after the construct, which introduces none of its clauses "
-    "(issue #TBD, to be filed by the operator)"
+    "(issue #1169)"
 )
 
 _Key = tuple[str, str | None]
@@ -1373,7 +1373,7 @@ def test_every_brace_header_has_an_authored_kind() -> None:
 
 _SUB_RULE_ISSUE = (
     "clauses introduced through a rule of their own are told no sequence "
-    "(issue #TBD, to be filed by the operator)"
+    "(issue #1168)"
 )
 
 #: Constructs whose clauses come through sub-rules, each with one clause
