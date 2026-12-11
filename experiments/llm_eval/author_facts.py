@@ -55,10 +55,11 @@ once (`_SeatKnowledge`), and the count it takes at each choice is the count
 one reader of a log at a choice, and the pins in
 experiments/llm_eval/tests/test_author_facts.py.
 Establishes: a `play_refused` record's detail is the refusing seed and then
-the text `cardlang demo` prints on stderr for the refusal: its place in the
-file, its phase and zone, and its advice. Held by: a single owner, the
-command line's own renderer (`cardlang.cli._refused_in_play`), which the
-detail is captured from, and a pin against `cardlang demo` itself.
+the text `cardlang demo` prints on stderr for the refusal. Held by: a single
+owner, the command line's own renderer (`cardlang.cli._refused_in_play`),
+which the detail is captured from, and a pin against `cardlang demo` itself.
+Establishes: the record `main` prints is ASCII, so it reaches the parent
+whole under any locale's encoding. Held by: `json.dumps` escaping, and a pin.
 Illegal after: reading a returns vector as a fact (two faithful encodings may
 score on different scales), and comparing two files' playouts line by line.
 """
@@ -314,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed-start", type=int, default=0)
     args = parser.parse_args(argv)
     record = extract(Path(args.file), playouts=args.playouts, seed_start=args.seed_start)
-    print(json.dumps(record.as_dict(), ensure_ascii=False))
+    print(json.dumps(record.as_dict()))
     return 0
 
 

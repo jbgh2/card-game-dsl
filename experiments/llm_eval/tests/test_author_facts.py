@@ -25,22 +25,35 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  neither game above shows: each names every card a seat
                  holds in that seat's log; a hand-built log that grows
                  between choices, by no event and by two, with nothing in
-                 the seat's zones. The play refusal of a green file.
+                 the seat's zones; Go Fish's `known_at_choice` on three
+                 seeds, by value. The play refusal of a green file, once
+                 per class `extract` records (`PLAY_REFUSALS`, pinned equal
+                 to the classes `_as_the_command_line_prints` takes), and
+                 its record printed to a Latin-1 stream.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
                  refusal. These pins witness them.
 does not prove:  that a playout's whole cost is linear: `derive` copies the
-                 seat's log at each choice. Nor that the walk names every
-                 card a log carries: the hand-built view pins that, and the
-                 corpus agreeing with the from-scratch walk.
+                 seat's log at each choice. The from-scratch comparison
+                 shares the seat's names and helpers with the walk, so it
+                 holds the bookkeeping only: which cards a log names is held
+                 by the hand-built pins and by Go Fish's values, on those
+                 inputs alone. Nor that `_playout` hands `derive` a seat's
+                 whole log: the work pin counts against the log `derive` is
+                 handed, and a log one event short moves no pinned value.
+                 A refusal class `extract` does not catch is recorded as a
+                 crash, and one that is the engine's own as the game's
+                 (issue #1155).
 red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  (every event is walked again at each later choice), and
                  adding a seat's zone cards to `_SeatKnowledge.named`
                  reddens the hand-built pin (a card that left the hand
                  unnamed stays counted); the playout pins stay green under
                  it. Walking a log from one event past `read` reddens the
-                 grown-log pin by value. The refusal pin is red under
-                 formatting the refusal by its class name and message.
+                 grown-log pin by value. Handing a seat no names reddens the
+                 Go Fish pin alone. The refusal pin is red under formatting
+                 either class by its name and message, and the Latin-1 pin
+                 under printing the record unescaped.
 """
 
 from __future__ import annotations
@@ -259,6 +272,13 @@ def test_the_count_at_every_choice_is_the_count_from_scratch(
     assert compared[0] == choices > 0
 
 
+def test_go_fish_knowledge_is_held_by_value() -> None:
+    from cardlang.pipeline import check_source
+
+    game = check_source(GO_FISH)
+    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [13.511111, 12.530612, 12.791667]
+
+
 def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:
     from cardlang.openspiel.infostate import SeatView
     from cardlang.runtime.values import Card
@@ -290,16 +310,59 @@ def test_a_card_named_after_a_choice_is_counted_at_the_next() -> None:
     ] == [1, 1, 3]
 
 
+#: HighCard refusing at play, once per class of refusal `extract` records:
+#: the engine refusing the game's text, and the game's own `error(...)`.
+PLAY_REFUSALS = {
+    "GameDescriptionError": HIGH_CARD.replace("move chosen 1 card", "move chosen 3 cards"),
+    "IllegalMove": HIGH_CARD.replace(
+        "    let b = ", '    let c = if a > 99 then 1 else error("a low card was shown")\n    let b = '
+    ),
+}
+
+
+def test_every_class_of_play_refusal_has_its_game() -> None:
+    recorded = author_facts._as_the_command_line_prints.__annotations__["exc"]
+    assert set(recorded.split(" | ")) == set(PLAY_REFUSALS)
+
+
+@pytest.mark.parametrize("refusal", sorted(PLAY_REFUSALS))
 def test_a_play_refusal_reads_as_the_command_line_prints_it(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, refusal: str
 ) -> None:
     from cardlang.cli import main
 
-    path = _write(tmp_path, "game.cardlang", HIGH_CARD.replace("move chosen 1 card", "move chosen 3 cards"))
+    raised: list[str] = []
+    told = author_facts._as_the_command_line_prints
+
+    def telling(path: Path, exc: Any) -> str:
+        raised.extend(base.__name__ for base in type(exc).__mro__)
+        return told(path, exc)
+
+    monkeypatch.setattr(author_facts, "_as_the_command_line_prints", telling)
+    path = _write(tmp_path, "game.cardlang", PLAY_REFUSALS[refusal])
     record = extract(path, playouts=2, seed_start=0)
     assert record.status is FactsStatus.PLAY_REFUSED
     capsys.readouterr()
     assert main(["demo", str(path), "--seed", "0"]) != 0
     printed = capsys.readouterr().err.rstrip("\n")
+    assert refusal in raised
     assert f"{path}:" in printed
     assert record.detail == f"seed 0:\n{printed}"
+
+
+def test_a_refusal_record_prints_under_a_terminal_that_is_not_unicode(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import io
+    import json
+    import sys
+
+    path = _write(tmp_path, "game.cardlang", PLAY_REFUSALS["GameDescriptionError"])
+    record = extract(path, playouts=1, seed_start=0)
+    assert not record.detail.isascii()
+    printed = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(printed, encoding="latin-1"))
+    assert author_facts.main([str(path), "--playouts", "1"]) == 0
+    sys.stdout.flush()
+    told = json.loads(printed.getvalue().decode("latin-1"))
+    assert (told["status"], told["detail"]) == (record.status.value, record.detail)
