@@ -292,6 +292,43 @@ KNOWING = {
 
 #: `CARDS_ONE` with the second card dealt to a zone of its own, so each seat
 #: shows its one card from `hand`, a forced pick, knowing two.
+#: Two files whose seats know the same cards at every decision and whose
+#: candidate counts differ: `KNOCK_WITH` adds a two-way choice beside each
+#: card laid. Not one game; what each seat knows at its choices is the same.
+KNOCK_WITH = """\
+game KnockWith {
+  players: 2
+  max_length: 2000
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck          : Deck
+    hand[player]  : Hand<player>
+    pile          : FaceDownPile
+    seen          : Discard
+  }
+  state { score[player] : Integer = 0 }
+  phase deal {
+    shuffle deck
+    for each player p: deal 6 cards from deck to hand[p]
+  }
+  phase play {
+    repeat until (number of cards in seen where card.rank is A) >= 2 or (number of cards in deck) < 3 {
+      draw 1 card from deck to seen
+      for each player p: as p {
+        move chosen 1 card from hand[actor] to pile
+        if (choose integer in 0 .. 1) is 1 { score[actor] += 1 }
+        draw 1 card from deck to hand[actor]
+      }
+    }
+  }
+  winner: highest score
+}
+"""
+KNOCK_WITHOUT = KNOCK_WITH.replace("game KnockWith", "game KnockWithout").replace(
+    "        if (choose integer in 0 .. 1) is 1 { score[actor] += 1 }\n", ""
+)
+
 FORCED_SHOW = CARDS_ONE.replace(
     "    hand[player]  : Hand<player>\n",
     "    hand[player]  : Hand<player>\n    pile[player]  : Hand<player>\n",
@@ -372,6 +409,14 @@ def test_what_a_seat_knows_at_a_choice_asked_as_two_factored_questions_agrees(
     assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
     result = compare(one, two)
     assert result.verdict is DifferentialVerdict.AGREES, [c for c in result.comparisons if not c.agrees]
+
+
+def test_the_same_knowledge_under_other_candidate_counts_agrees(tmp_path: Path) -> None:
+    one = extract(_write(tmp_path, "one.cardlang", KNOCK_WITH), playouts=100, seed_start=0)
+    two = extract(_write(tmp_path, "two.cardlang", KNOCK_WITHOUT), playouts=100, seed_start=0)
+    assert (one.status, two.status) == (FactsStatus.OK, FactsStatus.OK), (one.detail, two.detail)
+    known = {c.fact: c for c in compare(one, two).comparisons}["known_at_choice"]
+    assert known.agrees, known
 
 
 @pytest.mark.parametrize("pair", sorted(KNOWING))
