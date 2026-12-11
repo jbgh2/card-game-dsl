@@ -236,7 +236,7 @@ Every figure is derived from the recorded rounds by `author_run` and
   sharing the win, and what the deciding seat knows at its choices
   (`known_at_choice`: the number of card identities it has been shown at
   each decision, weighed by the bits that decision chooses, over the
-  playout's bits, 0.0 for a playout that chooses none). A forced pick adds
+  playout's bits, to six places, 0.0 for a playout that chooses none). A forced pick adds
   no bits and weighs nothing, and a choice asked as several decisions whose
   candidate counts multiply to the count one decision offers, with nothing
   shown to the seat between them, chooses the bits that decision chooses

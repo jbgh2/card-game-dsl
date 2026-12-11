@@ -22,10 +22,13 @@ property:        a playout walks each observation event a seat is shown at
                  `choice_bits` and `known_at_choice` do not see how a choice
                  is cut into decisions: decisions whose candidate counts
                  multiply to one decision's count, with nothing shown to the
-                 seat between them, choose its bits and weigh its knowledge
-                 to the last bit, and the differential agrees on the two
-                 files; a forced pick adds no bits and weighs nothing;
-                 `move chosen N cards` adds what N single-card moves add.
+                 seat between them, choose its bits to the last bit and
+                 weigh its knowledge to the same six places, and the
+                 differential agrees on the two files; a forced pick adds no
+                 bits and weighs nothing; `move chosen N cards` adds what N
+                 single-card moves add. Files whose seats know the same at
+                 every decision under other candidate counts agree on
+                 `known_at_choice`.
 domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  a hand and named as they land face up) and of Go Fish, on
                  several seeds; and a hand-built pair of views in which a
@@ -49,13 +52,16 @@ domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
                  at the number and two at a later choice, by value on several
                  seeds, and the first through `compare`; `FORCED_SHOW`, a
                  forced pick made knowing more than the one choice, with its
-                 pools recorded.
+                 pools recorded. `KNOCK_WITH` against `KNOCK_WITHOUT`,
+                 whose unrounded quotients part in the last bits, through
+                 `compare`.
 held by:         a single owner, `_SeatKnowledge`, the one reader of a log
                  at a choice, and `cardlang.cli`'s own renderer for the
                  refusal. Integer arithmetic for `choice_bits` and
                  `known_at_choice`: the product of the candidate counts, and
                  of each count raised to its seat's knowledge, are exact, and
-                 each log is taken once.
+                 each log is taken once; `known_at_choice` is rounded to six
+                 places.
                  `PlayoutFacts`, the single owner `PLAYOUT_FACTS` is derived
                  from, for every fact extracted being compared. These pins
                  witness them.
@@ -69,7 +75,11 @@ does not prove:  that a playout's whole cost is linear: `derive` copies the
                  handed, and a log one event short moves no pinned value.
                  A refusal class `extract` does not catch is recorded as a
                  crash, and one that is the engine's own as the game's
-                 (issue #1155). Nor a cut whose later candidates depend on
+                 (issue #1155). Summing the weighed bits, or the bits beneath
+                 them, decision by decision in floating point moves
+                 `known_at_choice` by far less than its sixth place and
+                 leaves every pin green: the rounding absorbs it. Nor a cut
+                 whose later candidates depend on
                  the earlier ones, which changes the playouts themselves; nor a `where jointly` decision, which offers
                  each set of cards once rather than each order of it,
                  against `move chosen N cards` picking the same sets. A
@@ -101,9 +111,8 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  instead of bits reddens both factored pairs through
                  `compare`, both `FACTORED` and both `KNOWING` pins, the
                  one-move pin and the work pin's value. Summing each
-                 decision's log2 in floating point reddens the fifteen pins
-                 of both tables, the work pin and the Go Fish pin, and leaves
-                 both six pins green. Counting a forced pick as a choice of
+                 decision's log2 in floating point reddens the `FACTORED`
+                 fifteen pin and the work pin, and leaves its six pin green. Counting a forced pick as a choice of
                  two reddens both forced-pick pins and the reduced-copy pin.
                  One count per Chooser call, or the call's whole pool at each
                  of its decisions, reddens the one-move pin alone. Leaving
@@ -113,13 +122,10 @@ red under:       not advancing `_SeatKnowledge.read` reddens the work pin
                  `KNOWING` pins and the Go Fish pin; so does weighing by the
                  candidate count instead of its bits. A forced pick weighed
                  as a choice of two reddens the knowledge forced-pick pin
-                 alone. Summing the weighed bits, or the bits beneath them,
-                 decision by decision in floating point reddens the
-                 `KNOWING` fifteen pin and the Go Fish pin and leaves the six
-                 pin green. Leaving the knowledge out of the weight reddens
+                 alone. Leaving the knowledge out of the weight reddens
                  both `KNOWING` pins, the public-hands pin and the Go Fish
-                 pin. Rounding the fact to six places reddens both `KNOWING`
-                 pins and the Go Fish pin.
+                 pin. Leaving the fact unrounded reddens the knock pin, both
+                 `KNOWING` pins and the Go Fish pin.
 """
 
 from __future__ import annotations
@@ -420,13 +426,13 @@ def test_the_same_knowledge_under_other_candidate_counts_agrees(tmp_path: Path) 
 
 
 @pytest.mark.parametrize("pair", sorted(KNOWING))
-def test_what_a_seat_knows_weighs_by_the_bits_it_chooses_to_the_last_bit(
+def test_what_a_seat_knows_weighs_by_the_bits_it_chooses(
     tmp_path: Path, pair: str
 ) -> None:
     whole, cut, options = KNOWING[pair]
     # Seat 0 picks the number knowing one card; each seat then picks one of
     # two cards knowing two.
-    expected = math.log2(options**1 * 2**2 * 2**2) / math.log2(options * 2 * 2)
+    expected = round(math.log2(options**1 * 2**2 * 2**2) / math.log2(options * 2 * 2), 6)
     for text in (whole, cut):
         record = extract(_write(tmp_path, "g.cardlang", text), playouts=5, seed_start=0)
         assert record.status is FactsStatus.OK, record.detail
@@ -607,11 +613,7 @@ def test_go_fish_knowledge_is_held_by_value() -> None:
     from cardlang.pipeline import check_source
 
     game = check_source(GO_FISH)
-    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [
-        13.731768365822477,
-        12.522646209760097,
-        13.118833514337465,
-    ]
+    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [13.731768, 12.522646, 13.118834]
 
 
 def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:

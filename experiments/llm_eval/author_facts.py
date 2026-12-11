@@ -19,16 +19,20 @@ compares facts that survive relabelling:
   (`known_at_choice`): the number of distinct card identities it has been
   shown (its zones' identity views plus every card its observation log
   names) at each decision, weighed by the bits that decision chooses, over
-  the playout's bits (0.0 for a playout that chooses none).
+  the playout's bits, to six places (0.0 for a playout that chooses none).
 
 Neither fact over decisions sees a forced pick, which one encoding offers and
 another performs: it chooses no bits, so it adds nothing and weighs nothing.
 Nor do they see a choice cut into decisions whose candidate counts multiply
 to the count one decision offers (two, then three, against six), with
 nothing shown to the seat between them: the cut chooses the same bits, with
-the same knowledge, exactly. Both are logs of exact integer products, the
+the same knowledge, exactly. Both rest on exact integer products, the
 candidate counts and each count raised to the identities its seat has been
-shown, so equal products are equal facts to the last bit.
+shown, so equal products are equal facts. `choice_bits` is the product's
+log to the last bit; `known_at_choice` is a quotient of two logs rounded to
+six places, so two files whose seats know the same at every decision under
+other candidate counts, whose quotients part only in the last bits, give
+one value.
 `move chosen N cards` is N decisions from a shrinking pool, so it adds the
 bits of the ordered picks, as N single-card moves do; a `where jointly`
 decision offers each set of cards once, not each order of it, so it adds
@@ -79,10 +83,13 @@ integer arithmetic, the product taken exactly and its log once, and the pins
 in experiments/llm_eval/tests/test_author_facts.py.
 Establishes: `known_at_choice` is log2 of the product of every decision's
 candidate count raised to the identities its seat has been shown, over
-`choice_bits`, the same number the record carries; so a forced pick weighs
-nothing and decisions whose counts multiply to one decision's count, made
-with the same knowledge, weigh what it weighs, to the last bit. Held by:
-integer arithmetic, as for `choice_bits`, and the same pins.
+`choice_bits`, the same number the record carries, rounded to six places;
+so a forced pick weighs nothing, decisions whose counts multiply to one
+decision's count, made with the same knowledge, give the same integers and
+so the same value, and quotients equal in exact arithmetic reached through
+other products round to one value unless they straddle a sixth-place
+boundary. Held by: integer arithmetic, as for `choice_bits`, the rounding,
+and the same pins.
 Establishes: a playout walks each observation event a seat is shown at most
 once (`_SeatKnowledge`), and the count it takes at each choice is the count
 `_known_identities` takes from the whole view. Held by: a single owner, the
@@ -300,7 +307,7 @@ def _playout(game: Any, seed: int) -> PlayoutFacts:
         choice_bits=choice_bits,
         length_stopped=int(result.ended_by is EndedBy.LENGTH),
         winner_count=len(result.winners),
-        known_at_choice=math.log2(counts["weighed"]) / choice_bits if choice_bits else 0.0,
+        known_at_choice=round(math.log2(counts["weighed"]) / choice_bits, 6) if choice_bits else 0.0,
     )
 
 
