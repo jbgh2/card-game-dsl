@@ -52,13 +52,11 @@ domain:     the derivation's inputs, crossed -- the lock holder
             the round's own transcript, sidechain (subagent) calls counted
             like the main thread's: a round whose subagent is mid-search is
             doing the subagent's work.
-            One thing sits outside, and it is not a gap: every cell is
-            Darwin-only. `war-room.sh` is BSD-only by charter (`stat -f`,
-            `date -j`, `date -r`) and runs on the operator's Mac under
-            launchd, so the merge gate, macOS on both its lanes
-            (docs/harness.md, "The physical layer"), executes the whole
-            module while the weekly Linux canary skips it visibly, with the
-            reason on the mark.
+            Every cell runs under the BSD tools and the GNU ones:
+            `war-room.sh` reads the clock and file times through one
+            spelling per family (`epoch_of_stamp`, `utc_of_epoch`, the two
+            `stat` formats), so the gate on macOS and the weekly canary on
+            Linux execute the same module.
 registry:   `_reasons_the_script_can_emit()` scrapes the reason vocabulary
             from `war-room.sh` itself; `test_every_reason_the_script_can_emit_has_a_cell`
             fails by name when a reason is added without a cell, and when a
@@ -83,7 +81,6 @@ import os
 import pathlib
 import re
 import subprocess
-import sys
 import tempfile
 from typing import NamedTuple
 
@@ -91,14 +88,6 @@ import pytest
 
 _REPO = pathlib.Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "tools" / "fleet" / "war-room.sh"
-
-pytestmark = pytest.mark.skipif(
-    sys.platform != "darwin",
-    reason=(
-        "war-room.sh is BSD/macOS-only by charter (stat -f, date -j, date -r); "
-        "the merge gate runs on macOS on both its lanes and executes these cells"
-    ),
-)
 
 # The lock holder's own format, as run-role.sh writes it.
 _SINCE = dt.datetime(2026, 8, 17, 1, 18, 19, tzinfo=dt.timezone.utc)
