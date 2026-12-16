@@ -1,6 +1,10 @@
 """The clause gates: what a game clause admits, and the test each gate asks.
 
-A shared module: the steps read it, and it imports no step.
+A shared module: the steps read it, and it imports no step. What a game
+without a Trick Order writes to have one is worded once, as
+`cardlang.kernel_contracts.ANSWER_IS_TRUMP`, which the trick winners'
+purposes read too; the refusals here and in the steps read it as
+`_ANSWER_IS_TRUMP`.
 
 Contract (decisions.md "Closed-domain completeness", write-time triage)
 -----------------------------------------------------------------------
@@ -288,11 +292,7 @@ _PIECES_LACK = "this game is played with pieces"
 _PIECES_FIX = "a game played with pieces cannot use this library"
 _NO_RANKING = "this game declares no `ranking:`"
 _NO_TEAMS = "this game declares no `teams:`"
-# What a game without a Trick Order writes to have one.
-_ANSWER_IS_TRUMP = (
-    "answer `is_trump`: write `function is_trump(card : Card) = …`, or "
-    "`function is_trump(card : Card) = false` for a game with no trumps"
-)
+_ANSWER_IS_TRUMP = K.ANSWER_IS_TRUMP
 
 
 def _drop_trick_order(game: n.Game) -> str:

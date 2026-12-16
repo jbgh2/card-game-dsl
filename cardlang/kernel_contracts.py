@@ -28,8 +28,14 @@ Assumes:      a parsed `Game` whose `functions` hold every answer, lowered or
               hand-written.
 Establishes:  ONE statement of each contract's name, parameter and result,
               and of which rows default; ONE reference order for the Trick
-              Order rows (`TRICK_ORDER_CONTRACTS`); and ONE presence question,
-              `answer`, from which `has_trick_order` derives.
+              Order rows (`TRICK_ORDER_CONTRACTS`); ONE presence question,
+              `answer`, from which `has_trick_order` derives; and the
+              wording of what a game writes to answer the key row
+              (`ANSWER_IS_TRUMP`) that the resolver's refusals and the trick
+              winners' purposes in `cardlang.builtins.functions` read, here
+              because that module may import this one and not the resolver
+              (a single owner for those readers; the parser's and the type
+              checker's refusals word their own remedies).
 Now illegal:  a contract signature stated anywhere but its row here; a
               consumer deciding whether a game answers a contract by scanning
               `game.functions` itself; a contract name in any native registry
@@ -96,6 +102,12 @@ TRICK_ORDER_CONTRACTS: tuple[str, ...] = ("is_trump", "follow_class", "card_stre
 # The contract that makes a Trick Order present: a game with a Trick Order
 # answers it, and the other two rows default.
 TRICK_ORDER_KEY_CONTRACT = "is_trump"
+
+#: What a game without a Trick Order writes to have one.
+ANSWER_IS_TRUMP = (
+    "answer `is_trump`: write `function is_trump(card : Card) = …`, or "
+    "`function is_trump(card : Card) = false` for a game with no trumps"
+)
 
 
 def answer(game: n.Game, name: str) -> n.FunctionDef | None:

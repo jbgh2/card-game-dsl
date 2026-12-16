@@ -1,1 +1,1 @@
-trick_round_unknown_early_termination.cardlang:12:5: error: round early-termination predicate 'nope_predicate' is unknown
+trick_round_unknown_early_termination.cardlang:12:5: error: round early-termination predicate 'nope_predicate' is unknown; a trick round's `early` names `on_play_off_led_suit` (a card played off the suit led ends the trick at once)

@@ -365,10 +365,10 @@ WITNESSES: dict[str, Slip] = {
     "resolve::_validate_refs::round move type '{}' is unknown": Slip(
         "docs/games/hearts.cardlang", "round play_to_trick from", "round play_to_trik from",
         "round move type 'play_to_trik'", "play_to_trick"),
-    "resolve::_validate_refs::trick round winner '{}' is not a trick winner function": Slip(
+    "resolve::_validate_refs::trick round winner '{}' is not a trick winner function; a tr": Slip(
         "docs/games/hearts.cardlang", "winner highest_of_led_suit", "winner highest_of_lead_suit",
         "trick round winner 'highest_of_lead_suit'", "highest_of_led_suit"),
-    "resolve::_validate_refs::round early-termination predicate '{}' is unknown": Slip(
+    "resolve::_validate_refs::round early-termination predicate '{}' is unknown; a trick r": Slip(
         "docs/games/getaway.cardlang", "winner highest_of_led_suit early on_play_off_led_suit",
         "winner highest_of_led_suit early on_play_of_led_suit", "'on_play_of_led_suit' is unknown",
         "on_play_off_led_suit"),
