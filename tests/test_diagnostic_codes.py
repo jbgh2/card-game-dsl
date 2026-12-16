@@ -125,6 +125,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 SHIPPED: dict[str, str] = {
     "syntax-error": "the text does not read as the language; fix it where the message points",
     "misspelled-keyword": "a word nearly spells a keyword the language expects there; write the keyword",
+    "clause-out-of-place": "a clause stands where its construct takes another; write the clauses in the sequence the message gives",
     "wrong-spelling": "the language spells this construct another way; write the spelling the message gives",
     "one-game-per-file": "a source holds exactly one `game { }` block; add it, or move the others to their own files",
     "one-fenced-block": "a Markdown game file holds its game in exactly one fenced block",
@@ -524,6 +525,7 @@ def _constructed(made: Callable[[], RuntimeRefusal]) -> Tells:
 WITNESSES: dict[Code, Tells] = {
     Code.SYNTAX_ERROR: _case("legal_moves_in_mode_body"),
     Code.MISSPELLED_KEYWORD: _case("syntax_unknown_clause_keyword"),
+    Code.CLAUSE_OUT_OF_PLACE: _case("syntax_clause_out_of_place"),
     Code.WRONG_SPELLING: _case("card_points_colon"),
     Code.ONE_GAME_PER_FILE: _case("no_game_block"),
     Code.UNKNOWN_NAME: _case("direction_literal"),
@@ -784,6 +786,7 @@ NAME_PAIR_SITES: dict[tuple[str, str], str] = {
     ("cardlang/catalogue_pass.py", "names `"): "drop the repeat",
     ("cardlang/catalogue_pass.py", "is said twice in"): "drop the repeat",
     ("cardlang/parse.py", "a game declares one"): "drop the repeat",
+    ("cardlang/parse.py", "is written once"): "drop the repeat",
     ("cardlang/parse.py", "a library declares one `requires` block"): "drop the repeat",
     ("cardlang/parse.py", "a library declares one `state` block"): "drop the repeat",
     ("cardlang/resolve/classified_checks.py", "names the same go-again flag"): "rename one",

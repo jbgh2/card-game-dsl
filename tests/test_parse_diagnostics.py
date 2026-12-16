@@ -22,7 +22,7 @@ property:   a parse failure reaching a designer names only things they could
             carries. Separately and by construction: every terminal in the
             grammar's own table renders to such a word, or the parser refuses to
             build.
-domain:     five axes. Two are crossed with each other and three stand alone,
+domain:     seven axes. Two are crossed with each other and five stand alone,
             because only the first two interact: the structural sentence, the
             block's name and the lexeme rendering are read from the token
             stream, not from the failure kind.
@@ -46,6 +46,28 @@ domain:     five axes. Two are crossed with each other and three stand alone,
             enclosing opener, spelt inside a string or a comment, nested,
             absent from the header entirely, or separated from the `{` by a
             group that has already closed.
+            (f) the constructs whose clauses come in a fixed sequence -- every
+            production of the compiled rules that leads with a keyword and in
+            which the production ITSELF writes a keyword after an operand at
+            two places or more -- crossed with a closed mutation axis: each
+            clause swapped with the next, left out, and written twice, and two
+            controls that break the clause's operand instead (left unfinished
+            by a trailing `+`, opened by an unclosed parenthesis). Its
+            neighbour is every other keyword-led production with a `{` body,
+            each with an authored kind; those whose clauses come through rules
+            of their own (`phase`, `move_type`, and the `move ... from ...`
+            statement beside them) are witnessed as strict expected failures.
+            (g) a construct inside another construct's clause -- every
+            construct that can stand where an enclosing rule writes a keyword
+            after it, placed in every clause of every construct of (f) where
+            the language reads it, crossed with three slips: its last
+            required clause left out, that clause's keyword spelled as its
+            first clause's, and, with the inner construct written with its
+            required clauses only, the enclosing construct's clause before
+            the slot written again after it. Beside it, one cell per decision
+            the sentence makes (`_SEQUENCE_PINS`), and the cells that told a
+            sentence crossed with the composed parser, which names its
+            generated parts differently.
             The terminal axis is `_parser().terminals` entire — every terminal
             Lark compiles from `cardlang/grammar/cardlang.lark`, including the
             anonymous ones it mints for inline literals in productions.
@@ -78,7 +100,43 @@ registry:   failure kinds: `lark.exceptions.UnexpectedInput.__subclasses__()`,
             designer-visible diagnostics is pinned as artifacts in
             `tests/rejections/` (`tests/test_rejections.py`), which is where the
             `syntax_*` cases of this domain live; this module pins the
-            properties those artifacts must share.
+            properties those artifacts must share. Clause constructs:
+            `cardlang.parse._clause_forms`, recounted independently here by
+            `_clause_productions` and pinned equal to it; enclosable
+            constructs: `cardlang.parse._enclosable_forms`, recounted by
+            `_enclosable_productions` and pinned equal; brace headers:
+            `_brace_headers`, pinned equal to `_BRACE_HEADER_KINDS`.
+held by:    (f) is Derived and Pinned: the sequence a sentence names is
+            rendered from the compiled production, so no sentence can drift
+            from the grammar; a production of the shape that has no witness,
+            or a brace header with no kind, reddens. Each mutation's outcome
+            is authored by a rule over the witness's clauses
+            (`_clause_cells`), not captured; the cells the rule cannot see
+            are authored overrides with their reason
+            (`_READ_AS_ANOTHER_SENTENCE`). The nesting axis's outcomes are
+            likewise authored by rule (`_nesting_cells`): a slip the text
+            turns into another reading -- the enclosing construct's next
+            keyword being the clause the inner one owes, or a keyword
+            respelled as an infix operator (`_infix_keywords`, where the
+            cell asserts the refusal stands past the word) -- is not that
+            slip, and the cells a lexeme check withholds a true sentence
+            from are strict expected failures (`_OWED_SPELLED_INSIDE`).
+            red under: lower the clause-count threshold in
+            `cardlang.parse._clause_forms` from two places to one (the
+            independent recount disagrees).
+            red under: in `cardlang.parse._clause_tail`, return `once` for an
+            enclosable construct too (the nesting cells whose inner construct
+            may end are told a repeat that may be the enclosing rule's).
+            red under: in `cardlang.parse._clause_sentence`, close every
+            sentence naming a clause owed with "comes before" (the
+            enclosable duplicates, the `elif` pin, and the nesting cells
+            whose word begins a clause printed before the one owed).
+            red under: close every such sentence with "is due where" (the
+            swap and delete cells).
+            red under: in `cardlang.parse._syntax_error`, tell the repeat
+            under `clause-out-of-place` (the duplicate cells of a statement
+            construct; ADR-0025 files dropping a repeat under
+            `written-twice`).
 does not prove:  that a rendered word is the word a designer would CHOOSE. The
             grid proves each terminal has a rendering and that no rendering
             leaks an engine noun; whether "a rank name" beats "a card's rank"
@@ -107,6 +165,32 @@ does not prove:  that a rendered word is the word a designer would CHOOSE. The
             settles: each token's offset and text, and the two brace terminals,
             which no other terminal can match. A cell asserting a token's
             KIND would be asserting something false.
+            Nor, for (f) and (g), that the sentence reaches every clause out
+            of its place. It is told only where the parser holds the
+            construct open between two clauses when it refuses, on a word
+            that is one of its clause keywords or the `{` opening its body,
+            and only what is true of that construct whichever construct the
+            word was meant for. Two classes earn it and are not told it,
+            each a strict expected failure naming its reason: a clause
+            written after a construct that may end there, which is read as
+            the start of what follows since every clause keyword is also a
+            name (`_CONSTRUCT_ENDED`); and a required last clause left out
+            with no body after it, refused at the next statement's first
+            word (`_LEFT_OUT_LAST`). An enclosable construct that owes
+            nothing is told nothing, its repeat being possibly the
+            enclosing rule's: `choose integer`, whose clauses may all be
+            left out, is never told a sentence. A clause whose keyword is
+            also an operator of its operands may make another sentence of
+            the language (`_READ_AS_ANOTHER_SENTENCE`, `_infix_keywords`).
+            The sentence is also withheld where the clause owed is spelled
+            anywhere in the construct's text before the refusal, since the
+            parser then read that keyword as a name; the check is over
+            lexemes, so a clause owed spelled inside a nested value
+            withholds a sentence that would have been true
+            (`_OWED_SPELLED_INSIDE`). Nor does (g) see a nesting the corpus
+            mutants never wrote: its inner text is each witness's, placed
+            unparenthesized; a construct inside parentheses holds no
+            enclosing rule's keyword after it, and is told as at top level.
 """
 
 from __future__ import annotations
@@ -805,3 +889,984 @@ class _FakeTerminal:
 
 class _FakePattern:
     value = "(?#no rule renders this)"
+
+
+# --------------------------------------------------------------------------
+# Axis (f) -- a construct whose clauses come in a fixed sequence, crossed with
+# the mutations that put a clause out of its place.
+# --------------------------------------------------------------------------
+
+
+def _is_keyword(name: str) -> bool:
+    return parse._spelling(parse._designer_word(name)) in parse._keyword_words()
+
+
+def _clause_productions() -> frozenset[tuple[str, str | None]]:
+    """The construct axis, recounted from the compiled rules rather than read
+    from the renderer's own derivation: each production -- a rule and its
+    alternative's name -- that leads with a keyword and in which a keyword
+    follows an operand at two places or more, counted over its longest
+    expansion, the one with every optional part written."""
+    longest: dict[tuple[str, str | None], list[str]] = {}
+    for rule in parse._parser().rules:
+        key = (str(rule.origin.name), None if rule.alias is None else str(rule.alias))
+        names = [str(symbol.name) for symbol in rule.expansion]
+        if len(names) > len(longest.get(key, [])):
+            longest[key] = names
+    return frozenset(
+        key
+        for key, names in longest.items()
+        if names
+        and _is_keyword(names[0])
+        and sum(
+            1
+            for at in range(1, len(names))
+            if _is_keyword(names[at]) and not _is_keyword(names[at - 1])
+        )
+        >= 2
+    )
+
+
+#: production -> (the text before the construct inside a phase body, its
+#: head, its clauses each with whether the production lets it be left out,
+#: the text after it, and the sequence a designer is shown). Each witness
+#: parses whole as its production (`test_each_clause_witness_is_its_production`),
+#: so a mutation of it is a mutation of that construct and of no other.
+_CLAUSE_WITNESSES: dict[
+    tuple[str, str | None], tuple[str, str, tuple[tuple[str, bool], ...], str, str]
+] = {
+    ("round_stmt", "round_stmt"): (
+        "",
+        "round t",
+        (
+            ("from 0", False),
+            ("over players where active[player]", False),
+            ("source hand", False),
+            ("into trick_pile", False),
+            ("winner highest_of_led_suit", False),
+            ("trump hearts", True),
+            ("early on_play", True),
+        ),
+        "",
+        "`round ... from ... over ... source ... into ... winner ... [trump ...] [early ...]`",
+    ),
+    ("climb_stmt", "climb_stmt"): (
+        "",
+        "round climb play",
+        (
+            ("from leader", False),
+            ("over players", False),
+            ("source hand", False),
+            ("into trick_pile", False),
+            ("combinations lead_options", False),
+            ("follows follow_options", False),
+            ("until done", False),
+            ("before asking s { skip to next hand }", True),
+        ),
+        "",
+        "`round climb ... from ... over ... source ... into ... combinations ... "
+        "follows ... until ... [before ...]`",
+    ),
+    ("turns_stmt", None): (
+        "",
+        "turns t",
+        (
+            ("from 0", False),
+            ("over players", False),
+            ("until n > 3", False),
+            ("again go", True),
+        ),
+        " { skip to next hand }",
+        "`turns ... from ... over ... until ... [again ...] { ... }`",
+    ),
+    ("if_expr", None): (
+        "let v = ",
+        "if n > 1",
+        (("then 2", False), ("else 3", False)),
+        "",
+        "`if ... then ... [elif ... then ...] else ...`",
+    ),
+    ("choose_expr", "choose_integer"): (
+        "let v = ",
+        "choose integer in 1 .. 5",
+        (("up to 3", True), ("excluding 2", True)),
+        "",
+        "`choose integer in ... .. ... [up to ...] [excluding ...]`",
+    ),
+    ("agg_query", "agg_sum"): (
+        "let v = ",
+        "sum of card_points(card)",
+        (("over cards in hand", False), ("where is_trump(card)", True)),
+        "",
+        "`sum of ... over cards in ... [where ...]`",
+    ),
+    ("agg_query", "agg_order"): (
+        "let v = ",
+        "highest card_points(card)",
+        (("over cards in hand", False), ("where is_trump(card)", True), ("or 0", False)),
+        "",
+        "`highest ... over cards in ... [where ...] or ...`",
+    ),
+    ("agg_query", "agg_subset_sum"): (
+        "let v = ",
+        "sum of size(cards)",
+        (("over subsets of 2 cards in hand", False), ("where valid(cards)", True)),
+        "",
+        "`sum of ... over subsets ... [where ...]`",
+    ),
+    ("agg_query", "agg_subset_order"): (
+        "let v = ",
+        "highest size(cards)",
+        (
+            ("over subsets of 2 cards in hand", False),
+            ("where valid(cards)", True),
+            ("or 0", False),
+        ),
+        "",
+        "`highest ... over subsets ... [where ...] or ...`",
+    ),
+    ("quantifier", "q_any_in"): (
+        "let v = ",
+        "any c",
+        (("in hand", False), ("where p(c)", False)),
+        "",
+        "`any ... in ... where ...`",
+    ),
+    ("quantifier", "q_all_in"): (
+        "let v = ",
+        "all c",
+        (("in hand", False), ("where p(c)", False)),
+        "",
+        "`all ... in ... where ...`",
+    ),
+    ("quantifier", "q_count_in"): (
+        "let v = ",
+        "number of c",
+        (("in hand", False), ("where p(c)", False)),
+        "",
+        "`number of ... in ... where ...`",
+    ),
+}
+
+_CLAUSE_GAME = "game G {{\n  players: 2\n  phase p {{\n    {body}\n    skip to next hand\n  }}\n  winner: highest n\n}}\n"
+
+
+def _clause_text(key: tuple[str, str | None], clauses: list[str]) -> str:
+    before, head, _, after, _ = _CLAUSE_WITNESSES[key]
+    return _CLAUSE_GAME.format(body=f"{before}{head} {' '.join(clauses)}{after}")
+
+
+def test_the_construct_axis_is_the_grammars_own() -> None:
+    """Anti-vacuity on the recount, and the pin that a production of this
+    shape cannot exist with no sentence: the renderer derives its forms from
+    the same compiled rules, and the two must name the same productions.
+
+    red under: in `parse._clause_forms`, raise the threshold of introducers
+    from two to three -- the trick, climbing and `turns` forms stay, the
+    expression forms vanish, and the equality below names them.
+    """
+    axis = _clause_productions()
+    assert {("round_stmt", "round_stmt"), ("climb_stmt", "climb_stmt"), ("turns_stmt", None)} <= axis
+    assert set(parse._clause_forms()) == axis
+
+
+def test_every_construct_on_the_axis_has_a_witness() -> None:
+    """A production the grammar gains with clauses in a fixed sequence
+    arrives as a failure here, not as an unwitnessed row."""
+    assert set(_CLAUSE_WITNESSES) == _clause_productions()
+
+
+@pytest.mark.parametrize("key", sorted(_CLAUSE_WITNESSES, key=str))
+def test_each_clause_witness_is_its_production(key: tuple[str, str | None]) -> None:
+    _, _, clauses, _, _ = _CLAUSE_WITNESSES[key]
+    tree = parse.parse_to_tree(_clause_text(key, [text for text, _ in clauses]), "w.cardlang")
+    data = {str(sub.data) for sub in tree.iter_subtrees()}
+    assert (key[1] or key[0]) in data, (key, sorted(data))
+
+
+#: The outcome a mutation earns: the sequence sentence, standing on the
+#: misplaced keyword (`SENTENCE`); the refusal the parser makes, told as
+#: before (`REFUSED`); or no refusal, the text being another sentence of the
+#: language (`PARSES`).
+SENTENCE, REFUSED, PARSES = "sentence", "refused", "parses"
+
+#: The cells that earn the sentence and are not told it, each class with
+#: the issue that tells it.
+_CONSTRUCT_ENDED = (
+    "a clause written after a construct that may end there is read as the "
+    "start of what follows it, so no construct is held where the refusal "
+    "falls (issue #1167)"
+)
+_LEFT_OUT_LAST = (
+    "a required last clause left out, with no body after it, is refused at "
+    "the word after the construct, which introduces none of its clauses "
+    "(issue #1169)"
+)
+
+_Key = tuple[str, str | None]
+
+
+def _held_after(clauses: tuple[tuple[str, bool], ...], after: str, k: int) -> bool:
+    """Whether the construct cannot end once clause `k` is written: a clause
+    it requires is still to come, or its `{` body is. Where it can end, a
+    clause keyword after it is read as the start of what follows -- every
+    clause keyword is also a name -- and the refusal falls past it."""
+    return any(not optional for _, optional in clauses[k + 1 :]) or bool(after)
+
+
+#: Cells where the mutated text is another sentence of the language, so
+#: nothing is refused. The quantifier's `in` and `where` are also operators
+#: of its own operands: `any c where p(c) in hand` is `any c where` over the
+#: membership `p(c) in hand`, `hand in hand` is a membership, and
+#: `hand where p(c) where p(c)` is the domain `hand where p(c)` with its own
+#: condition. An ordering aggregate's `or` is also the Boolean `or` of its
+#: condition: `where is_trump(card) or 0 or 0` is a condition and a default.
+_READ_AS_ANOTHER_SENTENCE = {
+    **{
+        f"{alias}-{mutation}": PARSES
+        for alias in ("q_any_in", "q_all_in", "q_count_in")
+        for mutation in ("swap-0", "delete-0", "duplicate-0", "duplicate-1")
+    },
+    "agg_order-duplicate-2": PARSES,
+    "agg_subset_order-duplicate-2": PARSES,
+}
+
+
+def _clause_cells() -> list[tuple[_Key, str, str, int, list[str], str, str]]:
+    """construct x mutation x clause, each with the outcome it earns and,
+    where that outcome is not told yet, the reason. The mutation axis is
+    closed here: a clause swapped with the next, left out, written twice,
+    and two controls that break its operand instead."""
+    cells: list[tuple[_Key, str, str, int, list[str], str, str]] = []
+    for key, (_, _, clauses, after, _) in sorted(_CLAUSE_WITNESSES.items(), key=lambda kv: str(kv[0])):
+        texts = [text for text, _ in clauses]
+        name = key[1] or key[0]
+
+        def cell(mutation: str, k: int, mutated: list[str], expected: str, deferred: str = "") -> None:
+            cell_id = f"{name}-{mutation}-{k}"
+            if cell_id in _READ_AS_ANOTHER_SENTENCE:
+                expected, deferred = _READ_AS_ANOTHER_SENTENCE[cell_id], ""
+            cells.append((key, cell_id, mutation, k, mutated, expected, deferred))
+
+        for k in range(len(clauses) - 1):
+            swapped = texts[:k] + [texts[k + 1], texts[k]] + texts[k + 2 :]
+            held = not clauses[k][1] or _held_after(clauses, after, k + 1)
+            cell("swap", k, swapped, SENTENCE, "" if held else _CONSTRUCT_ENDED)
+        for k, (text, optional) in enumerate(clauses):
+            if optional:
+                cell("delete", k, texts[:k] + texts[k + 1 :], PARSES)
+            else:
+                last = k == len(clauses) - 1 and not after
+                cell("delete", k, texts[:k] + texts[k + 1 :], SENTENCE, _LEFT_OUT_LAST if last else "")
+            ended = "" if _held_after(clauses, after, k) else _CONSTRUCT_ENDED
+            cell("duplicate", k, texts[: k + 1] + texts[k:], SENTENCE, ended)
+            word, _, operand = text.partition(" ")
+            cell("unfinished", k, texts[:k] + [f"{text} +"] + texts[k + 1 :], REFUSED)
+            cell("unclosed", k, texts[:k] + [f"{word} ({operand}"] + texts[k + 1 :], REFUSED)
+    return cells
+
+
+def _measure(key: _Key, mutated: list[str]) -> tuple[str, str]:
+    try:
+        parse.parse_to_tree(_clause_text(key, mutated), "m.cardlang")
+    except DiagnosticError as exc:
+        diagnostic = exc.diagnostic
+        if diagnostic.code.slug in _SEQUENCE_CODES:
+            return SENTENCE, diagnostic.message
+        return REFUSED, diagnostic.message
+    return PARSES, ""
+
+
+#: The codes a clause-sequence sentence is told under: the repeat of a clause
+#: asks the designer to drop it, every other slip to move or write a clause.
+_SEQUENCE_CODES = ("clause-out-of-place", "written-twice")
+
+
+_CLAUSE_CELLS = [
+    pytest.param(
+        key,
+        mutation,
+        k,
+        mutated,
+        expected,
+        id=cell_id,
+        marks=[pytest.mark.xfail(strict=True, raises=AssertionError, reason=deferred)] if deferred else [],
+    )
+    for key, cell_id, mutation, k, mutated, expected, deferred in _clause_cells()
+]
+
+
+@pytest.mark.parametrize("key,mutation,k,mutated,expected", _CLAUSE_CELLS)
+def test_a_clause_out_of_its_place_is_told_the_sequence(
+    key: _Key, mutation: str, k: int, mutated: list[str], expected: str
+) -> None:
+    """construct x mutation, over both derived and closed axes.
+
+    The sentence is earned where the parser holds the construct open between
+    two clauses and the word refused introduces one of its clauses; it then
+    replaces the expectation clause, whose words continue the operand the
+    designer finished. A control's failure is inside an operand, so it keeps
+    the refusal the parser makes.
+    """
+    _, _, clauses, _, sequence = _CLAUSE_WITNESSES[key]
+    told, message = _measure(key, mutated)
+    assert told == expected, f"{expected} expected, {told} told: {message}"
+    if expected != SENTENCE:
+        return
+    assert sequence in message, message
+    assert "; expected" not in message, message
+    for noun in _ENGINE_NOUNS:
+        assert noun.lower() not in message.lower(), message
+    assert "`...`" not in message, message
+    first = [text.split(" ")[0] for text, _ in clauses]
+    if mutation == "duplicate" and key not in _enclosable_productions():
+        assert message.startswith(f"syntax error: unexpected `{first[k]}`;"), message
+        assert f"and `{first[k]} " in message and message.endswith("is written once"), message
+        assert _code_of(key, mutated) == "written-twice", message
+    elif mutation == "duplicate":
+        due = next(j for j in range(k + 1, len(clauses)) if not clauses[j][1])
+        assert message.startswith(f"syntax error: unexpected `{first[k]}`;"), message
+        # The repeat begins a clause the printed sequence shows before the
+        # one owed, so the clause owed is said to be due where it stands.
+        assert f", so `{first[due]} " in message, message
+        assert message.endswith(f"is due where this `{first[k]}` stands"), message
+        assert _code_of(key, mutated) == "clause-out-of-place", message
+    else:
+        assert _code_of(key, mutated) == "clause-out-of-place", message
+        stands = first[k + 1] if k + 1 < len(first) else "{"
+        assert message.startswith(f"syntax error: unexpected `{stands}`"), message
+        assert f", so `{first[k]} " in message, message
+        assert f"comes before `{stands}" in message, message
+
+
+#: The most plausible wrong sentences around a clause sequence, each with the
+#: outcome it earns and a fragment its message carries.
+_CLAUSE_MISUSES: dict[str, tuple[str, str, str]] = {
+    # A clause keyword misspelled is still the near miss's: the word nearly
+    # spells the keyword due there, and the offer is the fix.
+    "a clause keyword misspelled": (
+        "turns t from 0 ovr players until n > 3 { skip to next hand }",
+        "misspelled-keyword",
+        "unexpected `ovr`",
+    ),
+    # A clause of ANOTHER construct names no clause of this one, so the
+    # sequence of this one is not what the word is out of place in.
+    "a climbing round's clause in a trick round": (
+        "round t from 0 over players combinations lead_options source hand "
+        "into trick_pile winner highest_of_led_suit",
+        "syntax-error",
+        "unexpected `combinations`",
+    ),
+    "a clause no construct has, nearly spelling one this construct has": (
+        "round t from 0 over players outcome x source hand into trick_pile "
+        "winner highest_of_led_suit",
+        "misspelled-keyword",
+        "unexpected `outcome`",
+    ),
+    # Every clause keyword is also a name. Written as an operand it IS one,
+    # and nothing is refused.
+    "a clause keyword written as a name": (
+        "turns t from source over players until n > 3 { skip to next hand }",
+        "parses",
+        "",
+    ),
+    # A clause keyword absorbed into an operand left unfinished: the parser
+    # reads `until` as a name after the `+`, so the clause it asks for is one
+    # the designer wrote, and the sequence sentence would contradict the line.
+    "a clause keyword absorbed into an unfinished operand": (
+        "turns t from 0 over players + until n > 3 again go { skip to next hand }",
+        "syntax-error",
+        "unexpected `n`",
+    ),
+    # Nested constructs: the innermost one held open is the one named.
+    "a trick round inside a `turns` body": (
+        "turns t from 0 over players until n > 3 { round x from 0 source hand "
+        "over players into trick_pile winner w }",
+        "clause-out-of-place",
+        "`round ... from ... over ... source ... into ... winner ... [trump ...] "
+        "[early ...]` (a clause in `[ ]` may be left out), so `over ...` comes before `source`",
+    ),
+    "an `if` inside the clause of another `if`": (
+        "let v = if n > 1 then (if n > 2 else 3 then 4) else 5",
+        "clause-out-of-place",
+        "unexpected `else`; `if` is written `if ... then ... [elif ... then ...] else ...` (a clause in "
+        "`[ ]` may be left out or written more than once), so `then ...` comes before `else`",
+    ),
+    # A construct whose alternatives share their opening: both sequences
+    # are named, and the clause due is spelled by the keyword they share.
+    "a `sum of` whose alternatives are both open": (
+        "let v = sum of card_points(card) where is_trump(card) over cards in hand",
+        "clause-out-of-place",
+        "`sum of ... over cards in ... [where ...]`; or as `sum of ... over subsets ... "
+        "[where ...]` (a clause in `[ ]` may be left out), so `over ...` comes before `where`",
+    ),
+}
+
+
+def _misuse_outcome(source: str, start: str = "start") -> tuple[str, str]:
+    try:
+        parse.parse_to_tree(source, "m.cardlang", start=start)
+    except DiagnosticError as exc:
+        return exc.diagnostic.code.slug, exc.diagnostic.message
+    return "parses", ""
+
+
+@pytest.mark.parametrize("misuse", sorted(_CLAUSE_MISUSES))
+def test_a_misuse_around_a_clause_sequence_is_told_its_own_fix(misuse: str) -> None:
+    body, code, fragment = _CLAUSE_MISUSES[misuse]
+    told, message = _misuse_outcome(_CLAUSE_GAME.format(body=body))
+    assert told == code, f"{misuse}: {code} expected, {told} told: {message}"
+    assert fragment in message, f"{misuse}: {fragment!r} not in {message!r}"
+
+
+def test_a_construct_at_end_of_file_is_told_the_block_it_is_in() -> None:
+    """End of file is no clause keyword, so no sequence is told; the open
+    block is the site."""
+    told, message = _misuse_outcome("game G {\n  players: 2\n  phase p {\n    round t from 0 over players")
+    assert told == "syntax-error", message
+    assert message == (
+        "syntax error: unexpected end of file; the `phase {` block opened on line 3 is never closed"
+    ), message
+
+
+def test_a_clause_out_of_place_in_an_unclosed_block_is_told_both() -> None:
+    """The open block names a site and the sequence names the clause due:
+    each is true and neither answers the other, so both stand, the block
+    first as the expectation clause it replaces would have stood."""
+    told, message = _misuse_outcome(
+        "game G {\n  players: 2\n  phase p {\n"
+        "    turns t from 0 until n > 3 over players { skip to next hand }\n"
+        "  winner: highest n\n}\n"
+    )
+    assert told == "clause-out-of-place", message
+    assert message == (
+        "syntax error: unexpected `until`; the `phase {` block opened on line 3 is "
+        "never closed; `turns` is written `turns ... from ... over ... until ... "
+        "[again ...] { ... }` (a clause in `[ ]` may be left out), so `over ...` "
+        "comes before `until`"
+    ), message
+
+
+def test_a_library_is_told_the_sequence_as_a_game_is() -> None:
+    """The library entry point: a family library's `turns` with its `until`
+    written before its `over`, as Stud's betting street would be."""
+    told, message = _misuse_outcome(
+        "library L {\n  procedure street(first : Player) {\n"
+        "    turns seat from first until n > 3 over players { skip to next hand }\n"
+        "  }\n}\n",
+        start="library",
+    )
+    assert told == "clause-out-of-place", message
+    assert "so `over ...` comes before `until`" in message, message
+
+
+def _brace_headers() -> set[tuple[str, str | None]]:
+    """The neighbouring axis: every production off the construct axis that
+    leads with a keyword and opens a `{` body, recounted from the compiled
+    rules."""
+    grouped: dict[tuple[str, str | None], list[tuple[str, ...]]] = {}
+    for rule in parse._parser().rules:
+        alias = None if rule.alias is None else str(rule.alias)
+        grouped.setdefault((str(rule.origin.name), alias), []).append(
+            tuple(str(symbol.name) for symbol in rule.expansion)
+        )
+    headers = set()
+    for key, expansions in grouped.items():
+        full = max(expansions, key=len)
+        if not full or not _is_keyword(full[0]) or key in _clause_productions():
+            continue
+        if any(parse._spelling(parse._designer_word(name)) == "{" for name in full):
+            headers.add(key)
+    return headers
+
+
+#: Why a brace header is told no clause sequence. HEADER: a name, a
+#: parameter list or a condition, then its body -- no two clauses a
+#: designer could write out of their place. SUB_RULE: clauses introduced
+#: through rules of their own (`phase`'s `-> outcome { }` and `repeat until`,
+#: `move_type`'s `wager`/`concession`, `when:` and `effect { }`), which the
+#: production's own expansion does not spell, so the parser's items for the
+#: construct hold no keyword to name; recorded in _NEIGHBOUR_WITNESSES.
+HEADER, SUB_RULE = "header", "sub-rule"
+
+_BRACE_HEADER_KINDS: dict[tuple[str, str | None], str] = {
+    ("after_each", None): HEADER,
+    ("as_block", None): HEADER,
+    ("before_each", None): HEADER,
+    ("card_points_table", None): HEADER,
+    ("combinations_def", None): HEADER,
+    ("else_block", None): HEADER,
+    ("game", None): HEADER,
+    ("hosted_poll", None): HEADER,
+    ("if_stmt", None): HEADER,
+    ("library", None): HEADER,
+    ("mode_def", None): HEADER,
+    ("move_effect", None): HEADER,
+    ("move_type_def", None): SUB_RULE,
+    ("phase", None): SUB_RULE,
+    ("positions", None): HEADER,
+    ("primitives_block", None): HEADER,
+    ("procedure_def", None): HEADER,
+    ("repeat_until", None): HEADER,
+    ("requires_block", None): HEADER,
+    ("rule_def", None): HEADER,
+    ("state_block", None): HEADER,
+    ("zones", None): HEADER,
+}
+
+
+def test_every_brace_header_has_an_authored_kind() -> None:
+    """The neighbouring axis is the grammar's own: a production that opens a
+    body and gains no kind here reddens, so its clauses are decided, not
+    passed over.
+
+    red under: in cardlang/grammar/cardlang.lark, write `zones` without its
+    braces (`zones: _ZONES_KW zone_decl*`) -- the axis loses a member its
+    table names."""
+    assert _brace_headers() == set(_BRACE_HEADER_KINDS)
+
+
+_SUB_RULE_ISSUE = (
+    "clauses introduced through a rule of their own are told no sequence "
+    "(issue #1168)"
+)
+
+#: Constructs whose clauses come through sub-rules, each with one clause
+#: written out of its place and what the designer is told: the sequence is
+#: what they should be told, so each is a strict expected failure.
+_NEIGHBOUR_WITNESSES: dict[str, tuple[str, str]] = {
+    "phase: `repeat until` before `-> outcome { }`": (
+        "game G {\n  players: 2\n  phase p repeat until n > 3 -> outcome { won } {\n"
+        "    skip to next hand\n  }\n  winner: highest n\n}\n",
+        "syntax error: unexpected `>`; expected `all`, `(` or `-`, among others",
+    ),
+    "move_type: `when:` after `effect { }`": (
+        "game G {\n  players: 2\n  phase p {\n    legal_moves: [m]\n    skip to next hand\n  }\n"
+        "  winner: highest n\n}\nmove_type m { effect { n := 1 } when: n > 0 }\n",
+        "syntax error: unexpected `when`; expected a closing `}`",
+    ),
+    "move: `where` after the destination": (
+        "game G {\n  players: 2\n  phase p {\n    move 1 card from deck to hand[0] where is_trump(card)\n"
+        "  }\n  winner: highest n\n}\n",
+        "syntax error: unexpected `is_trump`; expected `produces`, `:=`, `+=` or `-=` or `[`",
+    ),
+    "move: the destination before `from`": (
+        "game G {\n  players: 2\n  phase p {\n    move 1 card to hand[0] from deck\n"
+        "  }\n  winner: highest n\n}\n",
+        "syntax error: unexpected `deck`; expected `produces`, `:=`, `+=` or `-=` or `[`",
+    ),
+}
+
+
+@pytest.mark.parametrize("witness", sorted(_NEIGHBOUR_WITNESSES))
+def test_a_sub_rule_clause_out_of_place_is_told_today(witness: str) -> None:
+    """What the designer is told today, pinned so a change to it is seen."""
+    source, today = _NEIGHBOUR_WITNESSES[witness]
+    told, message = _misuse_outcome(source)
+    assert (told, message) == ("syntax-error", today)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=_SUB_RULE_ISSUE)
+@pytest.mark.parametrize("witness", sorted(_NEIGHBOUR_WITNESSES))
+def test_a_sub_rule_clause_out_of_place_is_told_the_sequence(witness: str) -> None:
+    source, _ = _NEIGHBOUR_WITNESSES[witness]
+    told, _message = _misuse_outcome(source)
+    assert told == "clause-out-of-place"
+
+
+def _code_of(key: _Key, mutated: list[str]) -> str:
+    try:
+        parse.parse_to_tree(_clause_text(key, mutated), "m.cardlang")
+    except DiagnosticError as exc:
+        return exc.diagnostic.code.slug
+    return ""
+
+
+# --------------------------------------------------------------------------
+# Axis (g): a construct inside another construct's clause.
+# --------------------------------------------------------------------------
+
+
+def _enclosable_productions() -> frozenset[_Key]:
+    """The constructs that can stand where a keyword follows them in an
+    enclosing rule, recounted from the compiled rules: every clause
+    construct reachable from an operand that a keyword follows. A word
+    refused after such a construct may be the enclosing rule's."""
+    expansions: dict[str, list[tuple[str, ...]]] = {}
+    keys: dict[str, set[_Key]] = {}
+    for rule in parse._parser().rules:
+        origin = str(rule.origin.name)
+        expansions.setdefault(origin, []).append(tuple(str(symbol.name) for symbol in rule.expansion))
+        keys.setdefault(origin, set()).add((origin, None if rule.alias is None else str(rule.alias)))
+    todo = [
+        names[at]
+        for each in expansions.values()
+        for names in each
+        for at in range(len(names) - 1)
+        if names[at] in expansions and _is_keyword(names[at + 1])
+    ]
+    seen: set[str] = set()
+    while todo:
+        origin = todo.pop()
+        if origin in seen:
+            continue
+        seen.add(origin)
+        todo.extend(name for names in expansions[origin] for name in names if name in expansions)
+    return frozenset(key for origin in seen for key in keys[origin] if key in _clause_productions())
+
+
+def _keyword_run(text: str) -> tuple[str, str]:
+    """A clause's text split into its leading keywords and its operand."""
+    words = text.split(" ")
+    at = 0
+    while at < len(words) and words[at] in parse._keyword_words():
+        at += 1
+    return " ".join(words[:at]), " ".join(words[at:])
+
+
+def _whole(key: _Key, clauses: list[str]) -> str:
+    _, head, _, _, _ = _CLAUSE_WITNESSES[key]
+    return f"{head} {' '.join(clauses)}"
+
+
+def _parses(source: str) -> bool:
+    try:
+        parse.parse_to_tree(source, "m.cardlang")
+    except DiagnosticError:
+        return False
+    return True
+
+
+def _infix_keywords() -> frozenset[str]:
+    """Keywords that are also infix operators inside an operand -- a keyword
+    terminal standing alone between two operands in some compiled
+    expansion. A clause keyword respelled as one of them joins the operand
+    before it (`hand in p(c)` is a membership), so the text is another
+    reading and the refusal stands past the word."""
+    parser = parse._parser()
+    operands = {str(rule.origin.name) for rule in parser.rules}
+    spelled = {str(t.name): parse._spelling(parse._render_terminal(t) or "") for t in parser.terminals}
+    return frozenset(
+        spelled[names[1]]
+        for rule in parser.rules
+        if len(names := [str(symbol.name) for symbol in rule.expansion]) == 3
+        and names[0] in operands
+        and names[2] in operands
+        and spelled.get(names[1], "") in parse._keyword_words()
+    )
+
+#: The slips of the inner construct: its last required clause left out, or
+#: that clause's keyword spelled as its first clause's; and the slip of the
+#: outer one, its clause before the slot written again after the inner
+#: construct, which may end there.
+_NESTING_SLIPS = ("inner-left-out", "inner-first-for-due", "outer-again")
+
+
+_OWED_SPELLED_INSIDE = (
+    "the clause owed is spelled inside a value nested in the construct, and the "
+    "check that withholds a sentence contradicting the line reads lexemes, not "
+    "nesting (issue #1172)"
+)
+
+
+def _closing(firsts: list[str], word: str, owed: int) -> str:
+    """How a sentence closes where `owed` is the clause owed and `word` the
+    word refused: where every clause the word begins stands before the one
+    owed in the sequence printed, "comes before" would read as contradicting
+    it, so the clause is said to be due where the word stands."""
+    places = [at for at, first in enumerate(firsts) if first == word]
+    return "due" if places and all(at < owed for at in places) else "before"
+
+
+def _nesting_cells() -> list[tuple[str, str, str, str]]:
+    """inner construct x outer construct x clause slot x slip, each with the
+    word refused and what it earns. The slot is any outer clause; a
+    combination whose unslipped text does not parse is not a nesting the
+    language has, and is left out."""
+    cells: list[tuple[str, str, str, str]] = []
+    enclosable = _enclosable_productions()
+    for inner in sorted(enclosable & set(_CLAUSE_WITNESSES), key=str):
+        _, _, inner_clauses, _, _ = _CLAUSE_WITNESSES[inner]
+        texts = [text for text, _ in inner_clauses]
+        due = max((j for j, (_, optional) in enumerate(inner_clauses) if not optional), default=0)
+        inner_first = [_keyword_run(text)[0].split(" ")[0] for text in texts]
+        lead = _keyword_run(_CLAUSE_WITNESSES[inner][1])[0]
+        for outer, (before, head, clauses, after, _) in sorted(_CLAUSE_WITNESSES.items(), key=lambda kv: str(kv[0])):
+            outer_texts = [text for text, _ in clauses]
+            outer_first = [_keyword_run(text)[0].split(" ")[0] for text in outer_texts]
+            for slot, text in enumerate(outer_texts):
+                keyword, _ = _keyword_run(text)
+
+                def at_slot(inner_text: str, extra: str = "") -> str:
+                    body = outer_texts[:slot] + [f"{keyword} {inner_text}{extra}"] + outer_texts[slot + 1 :]
+                    return _CLAUSE_GAME.format(body=f"{before}{head} {' '.join(body)}{after}")
+
+                if not _parses(at_slot(_whole(inner, texts))):
+                    continue
+                name = f"{inner[1] or inner[0]}-in-{outer[1] or outer[0]}-{slot}"
+                following = outer_first[slot + 1] if slot + 1 < len(outer_first) else ("{" if after else "")
+                # The enclosing construct's next keyword being the clause the
+                # inner one owes, the inner construct takes it, and the text is
+                # no longer this slip.
+                if due > 0 and following != inner_first[due]:
+                    left_out = texts[:due] + texts[due + 1 :]
+                    told = (
+                        f"{lead}|{inner_first[due]}|{following}|{_closing(inner_first, following, due)}"
+                        if following in inner_first
+                        else ""
+                    )
+                    cells.append((f"{name}-inner-left-out", at_slot(_whole(inner, left_out)), told, ""))
+                if due > 0:
+                    _, operand = _keyword_run(texts[due])
+                    respelled = texts[:due] + [f"{inner_first[0]} {operand}"] + texts[due + 1 :]
+                    # A first keyword that is also an operator joins the operand
+                    # before it, and the text is another reading, not this slip.
+                    source = at_slot(_whole(inner, respelled))
+                    told = f"{lead}|{inner_first[due]}|{inner_first[0]}|{_closing(inner_first, inner_first[0], due)}"
+                    if inner_first[0] in _infix_keywords():
+                        slipped = source.index(_whole(inner, respelled)) + len(_whole(inner, respelled[:due])) + 1
+                        told = f"past|{slipped}"
+                    cells.append((f"{name}-inner-first-for-due", source, told, ""))
+                if slot > 0:
+                    # The inner construct written with its required clauses only,
+                    # so that where an optional one may follow, it may end here.
+                    shortest = [text for text, optional in inner_clauses if not optional]
+                    may_end = any(optional for _, optional in inner_clauses[due + 1 :]) if inner_clauses else False
+                    word = outer_first[slot - 1]
+                    told = ""
+                    if word in inner_first and may_end:
+                        told = ""
+                    elif _held_after(clauses, after, slot) and outer not in enclosable:
+                        told = "once"
+                    elif _held_after(clauses, after, slot):
+                        owed = next(j for j in range(slot + 1, len(clauses)) if not clauses[j][1])
+                        told = f"{_keyword_run(head)[0]}|{outer_first[owed]}|{word}|{_closing(outer_first, word, owed)}"
+                    spelled_inside = told.count("|") == 3 and told.split("|")[1] in _whole(inner, shortest).split(" ")
+                    cells.append(
+                        (
+                            f"{name}-outer-again",
+                            at_slot(_whole(inner, shortest), f" {outer_texts[slot - 1]}"),
+                            told,
+                            _OWED_SPELLED_INSIDE if spelled_inside else "",
+                        )
+                    )
+    return cells
+
+
+@pytest.mark.parametrize(
+    "source,told",
+    [
+        pytest.param(
+            s, t, id=i,
+            marks=[pytest.mark.xfail(strict=True, raises=AssertionError, reason=d)] if d else [],
+        )
+        for i, s, t, d in _nesting_cells()
+    ],
+)
+def test_a_construct_inside_another_is_told_only_what_is_true_of_it(source: str, told: str) -> None:
+    """A slip inside a construct written in another construct's clause.
+
+    Where the inner construct still owes a required clause, the word refused
+    stands where that clause is owed whichever construct the designer meant
+    it for, so the inner construct's sentence is true: it is told, naming
+    the clause owed. Where the inner construct may end, the word may be the
+    enclosing construct's as well as the inner one's, so no sentence is
+    told unless the inner construct has no clause the word begins, and the
+    outer one cannot itself stand in a clause: then the repeat is the outer
+    construct's. An empty expectation is today's refusal, unchanged."""
+    try:
+        parse.parse_to_tree(source, "m.cardlang")
+    except DiagnosticError as exc:
+        code, message = exc.diagnostic.code.slug, exc.diagnostic.message
+        refused = exc.diagnostic.span.start if exc.diagnostic.span else -1
+    else:
+        code, message, refused = "", "", -1
+    if not told:
+        assert code not in _SEQUENCE_CODES, message
+        return
+    if told.startswith("past|"):
+        assert code not in _SEQUENCE_CODES, message
+        assert refused > int(told.split("|")[1]), (refused, message)
+        return
+    if told == "once":
+        assert code == "written-twice" and message.endswith("is written once"), message
+        return
+    lead, owed, word, closing = told.split("|")
+    assert code == "clause-out-of-place", message
+    assert message.startswith(f"syntax error: unexpected `{word}`; `{lead}` is written"), message
+    ending = f"is due where this `{word}` stands" if closing == "due" else f"comes before `{word}`"
+    assert f", so `{owed} " in message and message.endswith(ending), message
+
+
+def test_the_nesting_axis_is_not_empty_and_the_enclosable_set_is_the_renderers() -> None:
+    """Anti-vacuity: every enclosable construct nests somewhere, and the
+    renderer's enclosable set is the recount's.
+
+    red under: in `parse._enclosable_forms`, count an operand whatever
+    follows it -- the statement constructs join the set."""
+    cells = _nesting_cells()
+    nested = {cell_id.split("-in-")[0] for cell_id, _, _, _ in cells}
+    assert nested == {key[1] or key[0] for key in _enclosable_productions() & set(_CLAUSE_WITNESSES)}
+    assert set(parse._enclosable_forms()) == _enclosable_productions()
+
+
+# --------------------------------------------------------------------------
+# The sentence's own decisions, each pinned by a cell its plant reddens.
+# --------------------------------------------------------------------------
+
+_SEQUENCE_PINS: dict[str, tuple[str, str]] = {
+    # The `{` that opens a body arrives while a required clause is owed.
+    # red under: drop the `{` from `_ClauseForm.stops` in cardlang/parse.py.
+    "a body opened with `until` left out": (
+        "turns t from 0 over players { skip to next hand }",
+        "unexpected `{`; `turns` is written `turns ... from ... over ... until ... [again ...] "
+        "{ ... }` (a clause in `[ ]` may be left out), so `until ...` comes before `{`",
+    ),
+    # A `{` inside the body is no clause of the construct.
+    # red under: in `parse._clause_sentence`, keep an item whose next symbol is
+    # not one of the construct's stops.
+    "a stray `{` inside the body": (
+        "turns t from 0 over players until n > 3 { { skip to next hand }",
+        "",
+    ),
+    # Two keywords of one clause: the word stands inside the clause, not
+    # between two.
+    # red under: the plant above together with returning `once` for an
+    # enclosable construct in `parse._clause_tail`; either alone leaves it
+    # silent, since `sum of` owes nothing.
+    "a clause's first keyword written twice in a row": (
+        "let v = sum of card_points(card) over over cards in hand",
+        "",
+    ),
+    # The clause owed is spelled earlier in the construct, read there as a
+    # name: asking for it would contradict the line.
+    # red under: drop the `written_here` check in `parse._clause_tail`.
+    "a clause keyword read as a name inside an operand": (
+        "turns t from 0 + over until n > 3 { skip to next hand }",
+        "",
+    ),
+    # Two constructs held: the innermost one is the one a sentence may name,
+    # and here it may end, so the word may be either's.
+    # red under: in `parse._clause_sentence`, take the outermost start.
+    "a clause repeated after a construct that may end inside it": (
+        "turns t from 0 over players until sum of card_points(card) over cards in hand over players { skip to next hand }",
+        "",
+    ),
+    # An `if` with an `elif`: the sequence renders the repeatable part, and
+    # the word stands where `else` is owed.
+    # red under: in `parse._ClauseForm.written`, render a repeatable part as an operand.
+    "an `if` chain with a `then` where `else` is owed": (
+        "let v = if 1 > 2 then 1 elif 2 > 3 then 2 then 4 else 3",
+        "unexpected `then`; `if` is written `if ... then ... [elif ... then ...] else ...` "
+        "(a clause in `[ ]` may be left out or written more than once), so `else ...` is due where this `then` stands",
+    ),
+    # Alternatives that share their opening: each is a whole sequence, and
+    # the join cannot be read as a clause.
+    # red under: join the forms with " or " in `parse._clause_sentence`.
+    "an ordering aggregate whose alternatives are both open": (
+        "let v = highest card_points(card) where is_trump(card) over cards in hand or 0",
+        "unexpected `where`; `highest` is written `highest ... over cards in ... [where ...] or ...`; "
+        "or as `highest ... over subsets ... [where ...] or ...` (a clause in `[ ]` may be left out), "
+        "so `over ...` comes before `where`",
+    ),
+}
+
+
+@pytest.mark.parametrize("pin", sorted(_SEQUENCE_PINS))
+def test_each_decision_of_the_sentence_has_its_cell(pin: str) -> None:
+    body, expected = _SEQUENCE_PINS[pin]
+    told, message = _misuse_outcome(_CLAUSE_GAME.format(body=body))
+    if not expected:
+        assert told not in _SEQUENCE_CODES, message
+        return
+    assert told in _SEQUENCE_CODES and message == f"syntax error: {expected}", message
+
+
+_TWIN_SLIP = "  trump: hearts\n"
+
+
+def _diagnostic_parser_cells() -> list[tuple[str, str, str]]:
+    """For every construct, its first cell told the sentence, once more with a
+    line only the Diagnostic Grammar reads earlier in the file, so the
+    refusal comes from the composed parser."""
+    cells = []
+    seen: set[_Key] = set()
+    for key, cell_id, _, _, mutated, expected, deferred in _clause_cells():
+        if key in seen or expected != SENTENCE or deferred:
+            continue
+        seen.add(key)
+        main = _clause_text(key, mutated)
+        cells.append((cell_id, main, main.replace("  players: 2\n", "  players: 2\n" + _TWIN_SLIP, 1)))
+    return cells
+
+
+def _composed(main: str) -> str:
+    return main.replace("  players: 2\n", "  players: 2\n" + _TWIN_SLIP, 1)
+
+
+@pytest.mark.parametrize("pin", sorted(pin for pin, (_, expected) in _SEQUENCE_PINS.items() if expected))
+def test_the_composed_parser_tells_each_pinned_sentence(pin: str) -> None:
+    """The pins whose construct holds a part the parser generator names
+    itself (the `elif` repetition) reach the forms through the composed
+    parser's own names.
+
+    red under: in `parse._syntax_error`, read the forms of the main parser
+    whichever parser refused."""
+    main = _CLAUSE_GAME.format(body=_SEQUENCE_PINS[pin][0])
+    assert _misuse_outcome(_composed(main)) == _misuse_outcome(main)
+
+
+@pytest.mark.parametrize(
+    "main,composed", [pytest.param(m, c, id=i) for i, m, c in _diagnostic_parser_cells()]
+)
+def test_the_composed_parser_tells_the_same_sentence(main: str, composed: str) -> None:
+    """Born green under the parser plant: none of these constructs holds a
+    part the parser generator names, so the main parser's forms serve both;
+    the pinned `elif` cell above is the one that plant reddens.
+
+    red under: in `parse._clause_forms`, raise the threshold of introducers
+    from two to three -- the expression forms fall silent under both."""
+    told, message = _misuse_outcome(main)
+    assert told in _SEQUENCE_CODES, message
+    assert _misuse_outcome(composed) == (told, message)
+
+
+def test_the_diagnostic_parser_cells_cover_every_construct_told_a_sentence() -> None:
+    """Every construct some grid cell tells a sentence is crossed with the
+    composed parser; a construct no cell tells one has nothing to cross."""
+    told = {key[1] or key[0] for key, _, _, _, _, expected, deferred in _clause_cells() if expected == SENTENCE and not deferred}
+    assert told
+    assert {cell_id.rsplit("-", 2)[0] for cell_id, _, _ in _diagnostic_parser_cells()} == told
+
+
+def test_no_clause_renders_as_a_bare_ellipsis() -> None:
+    """Every clause a sentence can name begins with a word, under both
+    parsers' tables: the sentence names an introducer, never a stop that is
+    only the `{` of a body, which has no clause to spell. Naming one is
+    unreachable as well as unbuilt: the `{` is the last stop of every
+    production that has one, so a word at or after the clause due is
+    never behind it -- which is why searching the stops instead of the
+    introducers for the clause owed leaves this module green.
+
+    red under: in `parse._ClauseForm.clause`, render an operand-only run."""
+    for parser in (parse._parser(), parse._diagnostic_parser()):
+        for form in parse._clause_forms(parser).values():
+            for at in form.introducers:
+                assert not form.clause(at).startswith("..."), form.clause(at)
+            for at in set(form.stops) - set(form.introducers):
+                assert form.first_word(at) == "{", form.full
+
+
+def test_the_two_parsers_tell_the_same_constructs() -> None:
+    """The enclosable set and the keyword words are read from the main
+    parser and applied to either parser's forms, so both name the same
+    constructs, spelled alike.
+
+    red under: in `parse._clause_forms`, keep the productions only the
+    Diagnostic Grammar writes (its `subset_and_reject` refusal joins)."""
+    main, composed = parse._clause_forms(), parse._clause_forms(parse._diagnostic_parser())
+    assert composed.keys() == main.keys()
+    for key, form in main.items():
+        assert (composed[key].words, composed[key].optional, composed[key].repeats) == (
+            form.words, form.optional, form.repeats
+        ), key

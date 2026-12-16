@@ -1,0 +1,22 @@
+// Guard: parse.py's clause-sequence sentence. A `turns` with its `until`
+// written before its `over` is refused at `until`, and told the sequence its
+// clauses take and the clause due there, in place of the words that could
+// continue the `from` clause's operand.
+game SyntaxClauseOutOfPlace {
+  players: 2
+  max_length: 1000
+  cards: standard52
+  ranking: A K Q J 10 9 8 7 6 5 4 3 2
+  zones {
+    deck : Deck
+    hand[player] : Hand<player>
+  }
+  state { score[player] : Integer = 0 }
+  phase play {
+    turns t from 0 until score[0] > 3
+          over players {
+      score[t] += 1
+    }
+  }
+  winner: highest score
+}
