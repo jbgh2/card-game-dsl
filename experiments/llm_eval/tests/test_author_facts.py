@@ -7,15 +7,65 @@ under other seeds, and with a copy whose zones are renamed and whose layout
 is redone. Then the files it must refuse: a reduced deal, a different
 variant, and hands made public, the last being the fact the language exists
 to derive.
+
+Completeness ledger (decisions.md "Closed-domain completeness")
+---------------------------------------------------------------
+property:        a playout walks each observation event a seat is shown at
+                 most once: the events spelled over a playout are exactly
+                 the events in each seat's log at its last choice, so the
+                 work of `known_at_choice` is linear in the log, not in the
+                 log times the choices; and the count it takes at every
+                 choice is the count `_known_identities` takes from scratch.
+                 A playout the rules refuse is recorded in the words
+                 `cardlang demo` prints for that refusal, after its seed.
+domain:          the choices of `SEQUENTIAL` (several per seat, cards leaving
+                 a hand and named as they land face up) and of Go Fish, on
+                 several seeds; and a hand-built pair of views in which a
+                 card leaves the seat's zones with no event naming it, which
+                 neither game above shows: each names every card a seat
+                 holds in that seat's log; a hand-built log that grows
+                 between choices, by no event and by two, with nothing in
+                 the seat's zones; Go Fish's `known_at_choice` on three
+                 seeds, by value. The play refusal of a green file, once
+                 per class `extract` records (`PLAY_REFUSALS`, pinned equal
+                 to the classes `_as_the_command_line_prints` takes), and
+                 its record printed to a Latin-1 stream.
+held by:         a single owner, `_SeatKnowledge`, the one reader of a log
+                 at a choice, and `cardlang.cli`'s own renderer for the
+                 refusal. These pins witness them.
+does not prove:  that a playout's whole cost is linear: `derive` copies the
+                 seat's log at each choice. The from-scratch comparison
+                 shares the seat's names and helpers with the walk, so it
+                 holds the bookkeeping only: which cards a log names is held
+                 by the hand-built pins and by Go Fish's values, on those
+                 inputs alone. Nor that `_playout` hands `derive` a seat's
+                 whole log: the work pin counts against the log `derive` is
+                 handed, and a log one event short moves no pinned value.
+                 A refusal class `extract` does not catch is recorded as a
+                 crash, and one that is the engine's own as the game's
+                 (issue #1155).
+red under:       not advancing `_SeatKnowledge.read` reddens the work pin
+                 (every event is walked again at each later choice), and
+                 adding a seat's zone cards to `_SeatKnowledge.named`
+                 reddens the hand-built pin (a card that left the hand
+                 unnamed stays counted); the playout pins stay green under
+                 it. Walking a log from one event past `read` reddens the
+                 grown-log pin by value. Handing a seat no names reddens the
+                 Go Fish pin alone. The refusal pin is red under formatting
+                 either class by its name and message, and the Latin-1 pin
+                 under printing the record unescaped.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import fields
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from .. import author_facts
 from ..author_check import repo_root
 from ..author_facts import (
     PLAYOUT_FACTS,
@@ -25,6 +75,7 @@ from ..author_facts import (
     FactsStatus,
     PlayoutFacts,
     _known_identities,
+    _playout,
     compare,
     extract,
     ks_two_sample,
@@ -32,6 +83,12 @@ from ..author_facts import (
 from .test_author_check import HIGH_CARD
 
 GO_FISH = repo_root() / "docs" / "games" / "go-fish.cardlang"
+
+_SHOW_ONE = "    each player simultaneously:\n      move chosen 1 card from hand[player] to shown[player]\n"
+
+#: HighCard dealing five and showing four, one at a time: every seat makes
+#: several choices, each after the log has grown.
+SEQUENTIAL = HIGH_CARD.replace("deal 2 cards", "deal 5 cards").replace(_SHOW_ONE, _SHOW_ONE * 4)
 
 #: HighCard with every zone renamed and the file laid out differently: the
 #: same game, so every fact must agree.
@@ -160,3 +217,152 @@ def test_a_seat_knows_the_cards_its_log_names_as_well_as_those_it_sees() -> None
     # Two in the hand and one more the log names; the hand's ace is not
     # counted twice, and a word that is no card is not a card.
     assert _known_identities(view, names) == 3
+
+
+def test_a_playout_reads_each_observation_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from cardlang.openspiel import infostate
+    from cardlang.pipeline import check_source
+    from cardlang.runtime.observe import EVENT_KINDS, ObservationEvent
+
+    spelled = [0]
+    for kind in EVENT_KINDS.values():
+
+        def counting(event: Any, _spell: Any = kind.spelled) -> Any:
+            spelled[0] += 1
+            return _spell(event)
+
+        monkeypatch.setattr(kind, "spelled", counting)
+    at_last_choice: dict[int, int] = {}
+    derive = infostate.derive
+
+    def holding(player: int, rs: Any, log: Sequence[ObservationEvent]) -> Any:
+        at_last_choice[player] = len(log)
+        return derive(player, rs, log)
+
+    monkeypatch.setattr(infostate, "derive", holding)
+    game = check_source(_write(tmp_path, "g.cardlang", SEQUENTIAL))
+    facts = _playout(game, 0)
+    assert facts.choices == 8
+    assert sum(at_last_choice.values()) > 0
+    assert spelled[0] == sum(at_last_choice.values())
+
+
+@pytest.mark.parametrize("source", ["sequential", "go-fish"])
+def test_the_count_at_every_choice_is_the_count_from_scratch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, source: str
+) -> None:
+    from cardlang.pipeline import check_source
+
+    path = GO_FISH if source == "go-fish" else _write(tmp_path, "g.cardlang", SEQUENTIAL)
+    game = check_source(path)
+    knowledge = author_facts._SeatKnowledge
+    known = knowledge.known
+    compared = [0]
+
+    def checked(self: Any, view: Any) -> int:
+        count = known(self, view)
+        assert count == _known_identities(view, self.names)
+        compared[0] += 1
+        return count
+
+    monkeypatch.setattr(knowledge, "known", checked)
+    choices = sum(_playout(game, seed).choices for seed in range(5))
+    assert compared[0] == choices > 0
+
+
+def test_go_fish_knowledge_is_held_by_value() -> None:
+    from cardlang.pipeline import check_source
+
+    game = check_source(GO_FISH)
+    assert [_playout(game, seed).known_at_choice for seed in range(3)] == [13.511111, 12.530612, 12.791667]
+
+
+def test_a_card_that_leaves_the_view_unnamed_is_no_longer_known() -> None:
+    from cardlang.openspiel.infostate import SeatView
+    from cardlang.runtime.values import Card
+
+    names = frozenset({"A♠", "2♥"})
+    holding = SeatView(player=0, zones=(("hand[0]", (Card("A", "spades"),)),), state=(), obs_log=())
+    emptied = SeatView(player=0, zones=(("hand[0]", ()),), state=(), obs_log=())
+    seat = author_facts._SeatKnowledge(names)
+    assert [seat.known(holding), seat.known(emptied)] == [
+        _known_identities(holding, names),
+        _known_identities(emptied, names),
+    ] == [1, 0]
+
+
+def test_a_card_named_after_a_choice_is_counted_at_the_next() -> None:
+    from cardlang.openspiel.infostate import SeatView
+    from cardlang.runtime.observe import MovementEvent
+
+    names = frozenset({"A\u2660", "2\u2665", "5\u2663"})
+    log = (
+        MovementEvent("hand[1]", 1, "trick", ("5\u2663",)),
+        MovementEvent("hand[2]", 2, "trick", ("A\u2660",)),
+        MovementEvent("hand[3]", 3, "trick", ("2\u2665",)),
+    )
+    views = [SeatView(player=0, zones=(), state=(), obs_log=log[:shown]) for shown in (1, 1, 3)]
+    seat = author_facts._SeatKnowledge(names)
+    assert [seat.known(view) for view in views] == [
+        _known_identities(view, names) for view in views
+    ] == [1, 1, 3]
+
+
+#: HighCard refusing at play, once per class of refusal `extract` records:
+#: the engine refusing the game's text, and the game's own `error(...)`.
+PLAY_REFUSALS = {
+    "GameDescriptionError": HIGH_CARD.replace("move chosen 1 card", "move chosen 3 cards"),
+    "IllegalMove": HIGH_CARD.replace(
+        "    let b = ", '    let c = if a > 99 then 1 else error("a low card was shown")\n    let b = '
+    ),
+}
+
+
+def test_every_class_of_play_refusal_has_its_game() -> None:
+    recorded = author_facts._as_the_command_line_prints.__annotations__["exc"]
+    assert set(recorded.split(" | ")) == set(PLAY_REFUSALS)
+
+
+@pytest.mark.parametrize("refusal", sorted(PLAY_REFUSALS))
+def test_a_play_refusal_reads_as_the_command_line_prints_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, refusal: str
+) -> None:
+    from cardlang.cli import main
+
+    raised: list[str] = []
+    told = author_facts._as_the_command_line_prints
+
+    def telling(path: Path, exc: Any) -> str:
+        raised.extend(base.__name__ for base in type(exc).__mro__)
+        return told(path, exc)
+
+    monkeypatch.setattr(author_facts, "_as_the_command_line_prints", telling)
+    path = _write(tmp_path, "game.cardlang", PLAY_REFUSALS[refusal])
+    record = extract(path, playouts=2, seed_start=0)
+    assert record.status is FactsStatus.PLAY_REFUSED
+    capsys.readouterr()
+    assert main(["demo", str(path), "--seed", "0"]) != 0
+    printed = capsys.readouterr().err.rstrip("\n")
+    assert refusal in raised
+    assert f"{path}:" in printed
+    assert record.detail == f"seed 0:\n{printed}"
+
+
+def test_a_refusal_record_prints_under_a_terminal_that_is_not_unicode(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import io
+    import json
+    import sys
+
+    path = _write(tmp_path, "game.cardlang", PLAY_REFUSALS["GameDescriptionError"])
+    record = extract(path, playouts=1, seed_start=0)
+    assert not record.detail.isascii()
+    printed = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(printed, encoding="latin-1"))
+    assert author_facts.main([str(path), "--playouts", "1"]) == 0
+    sys.stdout.flush()
+    told = json.loads(printed.getvalue().decode("latin-1"))
+    assert (told["status"], told["detail"]) == (record.status.value, record.detail)
