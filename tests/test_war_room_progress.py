@@ -33,8 +33,9 @@ property:   the in-flight banner never renders an empty or unattributed
             progress line: every input state reaches either a named
             `currently:` line or a named `not derivable` reason.
 domain:     the derivation's inputs, crossed -- the lock holder
-            {absent, no `since` stamp, well-formed} x the transcript root
-            {missing, empty, populated} x the newest session's freshness
+            {absent, no `since` stamp, a stamp in another form,
+            well-formed} x the transcript root {missing, empty,
+            populated} x the newest session's freshness
             {predates the lock, follows it} x its parse state {clean,
             truncated tail, garbage} x its content {no assistant event,
             assistant without tool call, tool call} x which field names the
@@ -188,6 +189,12 @@ _GRID: tuple[_Cell, ...] = (
     # --- the lock holder axis
     _refuses("holder-absent", "lock holder unreadable", holder=None),
     _refuses("holder-without-since", "lock holder carries no start time", holder="dispatcher pid=4805"),
+    # GNU `date -d` reads "yesterday" as a time; the stamp has one form on every platform.
+    _refuses(
+        "holder-with-a-since-in-another-form",
+        "lock holder carries no start time",
+        holder="dispatcher pid=4805 since yesterday",
+    ),
     # --- the transcript root axis
     _refuses("root-missing", "no transcript directory", root="missing"),
     _refuses("root-without-sessions", "no transcript files", root="empty"),
