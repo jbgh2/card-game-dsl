@@ -654,6 +654,16 @@ Two standing facts bind the harness, and one authority stays put:
   variable `CI_ROUTE` forces a lane (`laptop` or `hosted`), and setting it
   is the operator's. The Standing Roles' scheduled runs still need the
   laptop awake.
+- A runner that keeps its disk records each green of `check` under a key
+  made of the tree's hash, the interpreter, the installed distributions and
+  the platform. A later job there that meets a record under its own key
+  passes without running the checks again and names the run that passed
+  them (`tools/ci-reuse.sh`; ADR-0027). So a merge whose tree the branch's
+  gate already passed does not hold the pool for a second run. A record
+  stands for the days the script's `MAX_AGE_DAYS` names, a re-run of a job
+  always runs the checks, and a hosted runner, which keeps nothing, always
+  runs them. The repository variable `CI_REUSE` set to `off` runs the
+  checks on every job, and setting it is the operator's.
 - The repo is public with a self-hosted runner: **workflow runs from
   forks are never approved** — not by an agent, not on request, not for a
   plausible-looking contribution. First-contributor runs stay pending
