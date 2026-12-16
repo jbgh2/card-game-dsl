@@ -17,7 +17,8 @@ Establishes:  one of two verdicts for every fact set, `reuse` or `run`, with
               the reason beside it; a key that moves when the tree, the
               interpreter, an installed distribution or the platform moves.
 Now illegal:  a switch value the script does not name passing as `on`; a
-              record the script cannot read standing for a green; a check
+              record the script cannot read standing for a green; a pass
+              on a changed checkout recorded under HEAD's key; a check
               step of the workflow running under any verdict but `reuse`
               being skipped.
 
@@ -50,6 +51,8 @@ red under:  `test_the_verdict_over_every_fact_set` fails if any one of the
             `test_each_key_input_moves_the_key` fails if `key()` loses a
             line; `test_a_changed_checkout_is_never_reused` fails if
             `lookup` stops reading the checkout's state;
+            `test_a_pass_on_a_changed_checkout_is_never_recorded_for_the_tree`
+            fails if a changed checkout is handed HEAD's key;
             `test_a_record_that_cannot_be_read_runs_the_checks` fails if a
             malformed record reaches the decision as a record;
             `test_the_checks_run_unless_the_verdict_is_reuse` fails if a
@@ -312,6 +315,23 @@ def test_a_changed_checkout_is_never_reused(gate: _Gate, how: str) -> None:
     got = gate.lookup()
     assert got["verdict"] == "run"
     assert "changes the tree hash does not cover" in got["said"]
+
+
+@pytest.mark.parametrize("how", ["untracked", "modified"])
+def test_a_pass_on_a_changed_checkout_is_never_recorded_for_the_tree(gate: _Gate, how: str) -> None:
+    """Red under: `lookup` handing the record step HEAD's key for a checkout that is not HEAD's tree."""
+    target = gate.repo / ("new.txt" if how == "untracked" else "file.txt")
+    before = target.read_text() if target.exists() else None
+    target.write_text("not what HEAD holds")
+    changed = gate.lookup()
+    assert changed["verdict"] == "run"
+    assert changed["key"] == ""
+    assert gate.record(changed["key"]).returncode == 0
+    if before is None:
+        target.unlink()
+    else:
+        target.write_text(before)
+    assert gate.lookup()["verdict"] == "run"
 
 
 def test_a_re_run_runs_the_checks(gate: _Gate) -> None:

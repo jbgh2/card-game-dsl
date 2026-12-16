@@ -17,7 +17,8 @@
 #   1. The repository variable CI_REUSE is `on` (or unset) or `off`; any other
 #      value is refused by name. `off` runs the checks.
 #   2. A runner with no store runs the checks.
-#   3. A checkout holding changes the tree hash does not cover runs the checks.
+#   3. A checkout holding changes the tree hash does not cover runs the
+#      checks, and their pass is not recorded: it gets no key.
 #   4. A re-run of a job runs the checks: whoever asked wants a fresh verdict.
 #   5. No record under the key, or one older than MAX_AGE_DAYS, runs the checks.
 #   6. Otherwise the record stands, and the verdict names the run that made it.
@@ -173,9 +174,13 @@ has_store=false is_clean=true KEY="" record=null
 if [ -n "$STORE" ]; then
   has_store=true
   is_clean=$(clean) || fall_back "the checkout's state could not be read"
-  KEY=$(key) || fall_back "the key could not be computed"
-  [ -n "$KEY" ] || fall_back "the key could not be computed"
-  if [ -f "$STORE/$KEY.json" ]; then
+  # A changed checkout gets no key: the checks then run on contents the
+  # tree hash does not name, and their pass must not be recorded under it.
+  if [ "$is_clean" = true ]; then
+    KEY=$(key) || fall_back "the key could not be computed"
+    [ -n "$KEY" ] || fall_back "the key could not be computed"
+  fi
+  if [ -n "$KEY" ] && [ -f "$STORE/$KEY.json" ]; then
     record=$(jq -c 'select((.run | type) == "number" and (.at | type) == "number" and (.url | type) == "string")' \
       "$STORE/$KEY.json" 2>/dev/null) || record=""
     [ -n "$record" ] || fall_back "the record under this key could not be read"
