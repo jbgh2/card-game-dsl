@@ -509,9 +509,10 @@ class RuntimeState:
         self.frames[-1][name] = value
 
     def _frame_of(self, name: str) -> dict[str, Any]:
-        # Declared: mypy >= 2.4 infers a `reversed()` element of this list as Any.
-        frame: dict[str, Any]
-        for frame in reversed(self.frames):
+        # Indexed: mypy >= 2.4 infers a `reversed()` element of this list as Any,
+        # and mypy >= 2.5 narrows a declared loop variable to it.
+        for depth in range(len(self.frames) - 1, -1, -1):
+            frame = self.frames[depth]
             if name in frame:
                 return frame
         raise KeyError(f"variable '{name}' not in scope")
