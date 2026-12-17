@@ -108,10 +108,15 @@ class _Sprite:
                     return self._answer(outer.refuse.pop(0), b'{"error":"try later"}')
                 prefix = f"/v1/sprites/{_NAME}"
                 if method == "PUT" and url.path == f"{prefix}/fs/write":
-                    target = pathlib.Path(urllib.parse.parse_qs(url.query)["path"][0])
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(body)
-                    return self._answer(200, json.dumps({"path": str(target), "size": len(body)}).encode())
+                    # The stand-in's disk is its home: a write anywhere else on this machine is refused.
+                    inside = os.path.realpath(outer.home) + os.sep
+                    target = os.path.realpath(urllib.parse.parse_qs(url.query)["path"][0])
+                    if not target.startswith(inside):
+                        return self._answer(400, b'{"error":{"code":"invalid_path"}}')
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with open(target, "wb") as handle:
+                        handle.write(body)
+                    return self._answer(200, json.dumps({"path": target, "size": len(body)}).encode())
                 if method == "POST" and url.path == f"{prefix}/exec":
                     return self._answer(200, outer.exec(json.loads(body)))
                 return self._answer(404, b'{"error":{"code":"not_found"}}')
@@ -543,6 +548,15 @@ def test_leaving_a_sprite_never_entered_warns_and_passes(world: _World) -> None:
     ran = world.job().drive("leave")
     assert ran.returncode == 0
     assert "::warning" in ran.stdout and "was not released" in ran.stdout
+
+
+def test_a_root_outside_the_sprites_disk_is_refused_by_the_stand_in(world: _World, tmp_path: pathlib.Path) -> None:
+    """The stand-in writes only under its home, so a driver that wrote elsewhere would fail here."""
+    job = world.job()
+    ran = job.drive("enter", env={"CI_SPRITE_ROOT": str(tmp_path / "elsewhere")})
+    assert ran.returncode == 1
+    assert "HTTP 400" in ran.stdout
+    assert not (tmp_path / "elsewhere").exists()
 
 
 def test_a_verb_sent_twice_does_its_work_once(world: _World) -> None:
