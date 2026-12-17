@@ -111,6 +111,7 @@ jobs:
           fi
           echo "$VENV/bin" >> "$GITHUB_PATH"
           echo "MYPY_CACHE_DIR=$RUNNER_TOOL_CACHE/cardlang-mypy-cache" >> "$GITHUB_ENV"
+          echo "CI_REUSE_STORE=$RUNNER_TOOL_CACHE/cardlang-gate-greens" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         if: needs.route.outputs.lane == 'hosted'
         with:
@@ -122,7 +123,21 @@ jobs:
       # silently skip them all. Fail loudly instead.
       - name: OpenSpiel importable (the readiness proofs must not skip)
         run: python -c "import pyspiel"
+      # A runner that keeps its disk records each green by the tree's hash
+      # and the installed environment (tools/ci-reuse.sh; docs/harness.md,
+      # "The physical layer"). When the record for this tree stands, the
+      # three checks below do not run again, and the step names the run that
+      # passed them. `CI_REUSE_STORE` is set only where the disk persists
+      # (the venv step above), so a hosted runner always runs the checks. A
+      # check runs unless this step said `reuse`: no verdict runs them all.
+      - name: A recorded green stands for this tree
+        id: reuse
+        env:
+          # `on` when unset; `off` runs the checks on every job.
+          CI_REUSE: ${{ vars.CI_REUSE }}
+        run: tools/ci-reuse.sh lookup
       - name: Type check (mypy --strict)
+        if: steps.reuse.outputs.verdict != 'reuse'
         run: mypy
       # `-n 8`, not `auto`, on the pool: its first runner shares its 10 cores
       # with its owner's interactive sessions, so the gate leaves two. A
@@ -132,6 +147,7 @@ jobs:
       # (tests/test_partition_record_modes.py pins it). The canary below
       # stays serial: it is the bare-reference form.
       - name: Tests (corpus harness + units)
+        if: steps.reuse.outputs.verdict != 'reuse'
         run: pytest -q -n ${{ needs.route.outputs.lane == 'laptop' && '8' || 'auto' }}
       # `testpaths = ["tests"]` deliberately keeps the experiment rigs out of the
       # language's own gate, so a bare `pytest -q` does not collect these. That
@@ -141,7 +157,15 @@ jobs:
       # which keeps both properties. They are offline (the fake provider is the
       # default) and need no API key.
       - name: Tests (experiment rigs — the leak-freeness pins)
+        if: steps.reuse.outputs.verdict != 'reuse'
         run: pytest experiments/llm_eval/tests -q
+      # Last, and only behind a pass of every step above: a step with no
+      # status function in its `if:` runs only when none before it failed.
+      - name: Record the green
+        if: steps.reuse.outputs.verdict == 'run'
+        env:
+          CI_REUSE_KEY: ${{ steps.reuse.outputs.key }}
+        run: tools/ci-reuse.sh record
 
   # The weekly hosted-Linux run. It keeps the suite honest on a second
   # platform: the gate runs on macOS on either lane, whose default

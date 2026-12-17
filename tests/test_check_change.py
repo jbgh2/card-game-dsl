@@ -551,8 +551,9 @@ def _steps(path: str, mode: cc.Mode, status: cc.Status = M) -> dict[cc.Check, cc
 def _ci_runs() -> list[str]:
     """The check job's single-line `run:` lines no other lane owns, read by a YAML parser.
 
-    The parse is independent of `read_gate`; the lane filter is the one
-    fact both read, the step's `if:` naming a lane other than `laptop`.
+    The parse is independent of `read_gate`; the two facts both read are
+    the step's `if:` naming a lane other than `laptop`, and a step running
+    `tools/ci-reuse.sh`, which keeps the gate's record and checks nothing.
     """
     import yaml
 
@@ -560,6 +561,7 @@ def _ci_runs() -> list[str]:
     return [
         step["run"].strip() for step in workflow["jobs"]["check"]["steps"]
         if "run" in step and "\n" not in step["run"].strip()
+        and not step["run"].startswith("tools/ci-reuse.sh ")
         and not re.fullmatch(r"needs\.route\.outputs\.lane == '(?!laptop')[^']+'", step.get("if", ""))
     ]
 
@@ -678,6 +680,29 @@ def test_a_check_under_a_condition_the_reader_cannot_read_is_refused() -> None:
     conditioned = "      - name: Types\n        if: github.event_name == 'push'\n        run: mypy\n"
     with pytest.raises(cc.SelectionError, match="a condition tools/check_change.py cannot read"):
         cc.read_gate(_CI_HEAD + _CI_GATE.replace(types, conditioned))
+
+
+def test_a_check_under_the_gates_reuse_condition_is_read_as_the_check() -> None:
+    """Red under: `read_gate` refusing `_REUSE_IF`, the condition the live workflow's checks carry."""
+    types = "      - name: Types\n        run: mypy\n"
+    conditioned = f"      - name: Types\n        if: {cc._REUSE_IF}\n        run: mypy\n"
+    gate, _ = cc.read_gate(_CI_HEAD + _CI_GATE.replace(types, conditioned))
+    assert [g.check for g in gate] == [C.GATE_IMPORT, C.TYPECHECK, C.LANGUAGE_SUITE, C.RIGS]
+
+
+def test_the_gates_record_steps_are_read_as_no_check() -> None:
+    """Red under: `read_gate` handing `tools/ci-reuse.sh lookup` to `_gate_step`, which refuses it."""
+    record = (
+        "      - name: Lookup\n        id: reuse\n        run: tools/ci-reuse.sh lookup\n"
+        "      - name: Record\n        if: steps.reuse.outputs.verdict == 'run'\n"
+        "        run: tools/ci-reuse.sh record\n"
+    )
+    gate, setup = cc.read_gate(_CI_HEAD + _CI_GATE + record)
+    assert [g.check for g in gate] == [C.GATE_IMPORT, C.TYPECHECK, C.LANGUAGE_SUITE, C.RIGS]
+    assert [s for s in setup if "record of its greens" in s] == [
+        "`Lookup` (the gate's record of its greens, which a local run does not keep)",
+        "`Record` (the gate's record of its greens, which a local run does not keep)",
+    ]
 
 
 @pytest.mark.parametrize("mode", list(cc.Mode), ids=[m.value for m in cc.Mode])

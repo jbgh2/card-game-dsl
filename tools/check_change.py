@@ -632,6 +632,11 @@ LOCAL_LANE = "laptop"
 _LANE_IF = re.compile(r"needs\.route\.outputs\.lane == '([A-Za-z0-9_-]+)'")
 _LANE_EXPR = re.compile(r"needs\.route\.outputs\.lane == '([A-Za-z0-9_-]+)' && '([^']+)' \|\| '([^']*)'")
 _EXPRESSION = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
+# The gate skips a check when a recorded green stands for the tree
+# (tools/ci-reuse.sh). A local run holds no record, so it runs the check.
+_REUSE_IF = "steps.reuse.outputs.verdict != 'reuse'"
+# The steps that ask for and write that record. They check nothing themselves.
+_REUSE_STEP = "tools/ci-reuse.sh "
 
 
 def _resolve(text: str) -> tuple[str, str]:
@@ -688,8 +693,10 @@ def read_gate(text: str) -> tuple[tuple[GateStep, ...], tuple[str, ...]]:
     'hosted'`) is that lane's and is skipped. Of the rest, a `uses:` step or
     a multi-line `run: |` block is environment setup, and a single-line
     `run:` is a check that must be one `_gate_step` reads, under no
-    condition or the local lane's. Every skipped step is named in the
-    output; a single-line `run:` under any other condition is refused.
+    condition, the local lane's, or the gate's reuse condition (`_REUSE_IF`).
+    A step that runs `tools/ci-reuse.sh` keeps the gate's record of its
+    greens and is no check. Every skipped step is named in the output; a
+    single-line `run:` under any other condition is refused.
     """
     lines = text.splitlines()
     try:
@@ -723,10 +730,12 @@ def read_gate(text: str) -> tuple[tuple[GateStep, ...], tuple[str, ...]]:
         lane = _LANE_IF.fullmatch(condition) if condition is not None else None
         if lane is not None and lane.group(1) != LOCAL_LANE:
             setup.append(f"`{name}` (the {lane.group(1)} lane's step)")
+        elif run is not None and run.startswith(_REUSE_STEP):
+            setup.append(f"`{name}` (the gate's record of its greens, which a local run does not keep)")
         elif run is None or run in ("|", ">"):
             kind = "environment setup" if condition is None or lane else f"a setup step under `if: {condition}`"
             setup.append(f"`{name}` ({kind})")
-        elif condition is not None and lane is None:
+        elif condition is not None and lane is None and condition != _REUSE_IF:
             raise SelectionError(
                 f"the CI workflow's check job runs `{run}` under `if: {condition}`, a condition "
                 "tools/check_change.py cannot read; teach `read_gate` the new shape"
