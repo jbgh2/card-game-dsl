@@ -202,8 +202,7 @@ jobs:
       - name: The Sprite is released
         if: ${{ always() && needs.route.outputs.lane == 'sprite' }}
         shell: bash
-        run: |
-          python3 tools/ci_sprite.py leave
+        run: python3 tools/ci_sprite.py leave
 
   # The weekly hosted-Linux run, in the bare serial form. It keeps the
   # suite honest on Linux whichever lanes the week's gate jobs took: the
