@@ -49,22 +49,28 @@ else
 fi
 echo "verify.sh: interpreter $py ($why)" >&2
 
+# Each tool's environment, built once: the lock check below runs under it
+# too, so what the check reads is what the tool then imports. mypy runs with
+# no PYTHONPATH, as CI runs it: mypy reads a PYTHONPATH entry as installed
+# packages and silences every error in the modules it follows there,
+# `tools/` among them.
+case "$tool" in
+  mypy) run=(env -u PYTHONPATH "$py") ;;
+  pytest) run=(env PYTHONPATH="$PWD" "$py") ;;
+  import) run=("$py") ;;
+esac
+
 # A check runs only under the versions the gate installs (tools/lock_drift.py
 # owns the comparison and the refusal's words). Everything it prints goes to
 # stderr: stdout is the check's alone.
 here=$(cd "$(dirname "$0")" && pwd)
-if ! "$py" "$here/lock_drift.py" "$here/../requirements.txt" >&2; then
+if ! "${run[@]}" "$here/lock_drift.py" "$here/../requirements.txt" >&2; then
   echo "verify.sh: refused: $tool did not run" >&2
   exit 2
 fi
 
-# mypy runs with no PYTHONPATH, as CI runs it: mypy reads a PYTHONPATH
-# entry as installed packages and silences every error in the modules it
-# follows there, `tools/` among them.
-if [ "$tool" = mypy ]; then
-  exec env -u PYTHONPATH "$py" -m mypy "$@"
-fi
-if [ "$tool" = import ]; then
-  exec "$py" -c "import $1; print('import $1: ok')"
-fi
-PYTHONPATH="$PWD" exec "$py" -m pytest "$@"
+case "$tool" in
+  mypy) exec "${run[@]}" -m mypy "$@" ;;
+  pytest) exec "${run[@]}" -m pytest "$@" ;;
+  import) exec "${run[@]}" -c "import $1; print('import $1: ok')" ;;
+esac

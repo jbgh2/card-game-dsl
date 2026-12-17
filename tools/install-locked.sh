@@ -30,6 +30,12 @@ if [ "${1:-}" = "--lock-only" ]; then
 fi
 [ $# -eq 1 ] && [ "${1#-}" = "$1" ] || { echo "$usage" >&2; exit 2; }
 py=$1
+# A path is the caller's, so it is fixed before the directory changes; a bare
+# command name is found on PATH from anywhere.
+case "$py" in
+  /*) ;;
+  */*) py="$PWD/$py" ;;
+esac
 cd "$(dirname "$0")/.."
 
 # pip's own newer-release lookup is a fetch the lock does not cover.

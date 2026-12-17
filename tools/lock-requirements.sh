@@ -22,36 +22,61 @@
 #      the cooldown allows.
 #
 # Usage: lock-requirements.sh [--upgrade]
-# Needs uv.
+#        lock-requirements.sh --inputs    prints the cooldown and the build
+#                                         backend it read, and writes nothing;
+#                                         the seam tests/test_requirements_lock.py
+#                                         drives.
+# Needs uv, except for --inputs.
 set -euo pipefail
 
 PYTHON_VERSION=3.11
 PLATFORMS=(aarch64-apple-darwin x86_64-unknown-linux-gnu)
 LOCK=requirements.txt
 
+usage="usage: lock-requirements.sh [--upgrade | --inputs]"
+mode=lock
 upgrade=()
-case "${1:-}" in
-  "") ;;
-  --upgrade) upgrade=(--upgrade) ;;
-  *) echo "usage: lock-requirements.sh [--upgrade]" >&2; exit 2 ;;
-esac
+[ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
+if [ $# -eq 1 ]; then
+  case "$1" in
+    --upgrade) upgrade=(--upgrade) ;;
+    --inputs) mode=inputs ;;
+    *) echo "$usage" >&2; exit 2 ;;
+  esac
+fi
 
 cd "$(git rev-parse --show-toplevel)"
-command -v uv >/dev/null 2>&1 || { echo "lock-requirements.sh: needs uv on PATH" >&2; exit 2; }
 
-days=$(awk '/package-ecosystem: pip/{f=1} f&&/default-days:/{print $2; exit}' .github/dependabot.yml)
+# The cooldown is the pip entry's own: an entry runs from its
+# `package-ecosystem` line to the next, and exactly one pip entry gives one.
+days=$(awk '
+  /package-ecosystem:/ { pip = ($0 ~ /package-ecosystem:[ "\047]*pip[ "\047]*$/) }
+  pip && /^[ ]*default-days:/ { print $2 }
+' .github/dependabot.yml)
 [[ "$days" =~ ^[0-9]+$ ]] || {
-  echo "lock-requirements.sh: .github/dependabot.yml gives its pip entry no cooldown \`default-days\`" >&2
+  echo "lock-requirements.sh: .github/dependabot.yml gives its pip entry no one cooldown \`default-days\`" >&2
   exit 1
 }
 
 # The build backend is installed from the lock like any other distribution,
-# so the checkout's own install fetches nothing.
-build=$(sed -n 's/^requires = \[\(.*\)\]$/\1/p' pyproject.toml | tr -d '" ' | tr ',' '\n')
+# so the checkout's own install fetches nothing. It is read from the
+# [build-system] table and no other.
+build=$(awk '
+  /^\[/ { table = $0 }
+  table == "[build-system]" && /^requires = \[.*\]$/ { sub(/^requires = \[/, ""); sub(/\]$/, ""); print }
+' pyproject.toml | tr -d '" ' | tr ',' '\n' | sed '/^$/d')
 [ -n "$build" ] || {
   echo "lock-requirements.sh: pyproject.toml's [build-system] names no \`requires\` on one line" >&2
   exit 1
 }
+
+if [ "$mode" = inputs ]; then
+  echo "cooldown: $days days"
+  printf '%s\n' "$build" | sed 's/^/build: /'
+  exit 0
+fi
+
+command -v uv >/dev/null 2>&1 || { echo "lock-requirements.sh: needs uv on PATH" >&2; exit 2; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

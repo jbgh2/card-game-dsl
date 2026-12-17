@@ -86,13 +86,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Venv (rebuilt whenever the lock or the dependency spec changes)
         if: needs.route.outputs.lane == 'laptop'
-        # Keyed to requirements.txt and pyproject.toml by content stamp: a
-        # change to either rebuilds the venv from empty, so a package
+        # Keyed to requirements.txt, pyproject.toml and the install script
+        # by content stamp: a change to any rebuilds the venv, so a package
         # installed under an earlier ref's lock cannot survive into a ref
         # that stopped locking it — `pip install` adds but never removes,
         # and the leftover would let an undeclared import pass this gate
-        # while failing any clean install. The rebuild installs the lock and
-        # nothing else (tools/install-locked.sh; ADR-0028).
+        # while failing any clean install. The rebuild installs the lock
+        # into a new venv (tools/install-locked.sh; ADR-0028).
         # On a stamp hit nothing installs at all: the editable install
         # (PEP 660) keeps its metadata in the venv and points at this job's
         # constant workspace path, so it needs no refresh while the stamp is
@@ -104,7 +104,7 @@ jobs:
         # at job level.
         run: |
           VENV="$RUNNER_TOOL_CACHE/cardlang-venv"
-          SPEC=$(cat requirements.txt pyproject.toml | shasum -a 256 | awk '{print $1}')
+          SPEC=$(cat requirements.txt pyproject.toml tools/install-locked.sh | shasum -a 256 | awk '{print $1}')
           if [ "$(cat "$VENV/.spec-sha256" 2>/dev/null)" != "$SPEC" ]; then
             rm -rf "$VENV"
             python3.11 -m venv "$VENV"

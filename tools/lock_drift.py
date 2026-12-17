@@ -7,30 +7,33 @@ distributions (docs/harness.md, "The physical layer"; ADR-0028).
 
 Contract
 --------
-Assumes: the lock is the file tools/lock-requirements.sh writes: one
-    requirement per distribution, `name==version`, with an optional
-    environment marker and continuation lines holding hashes.
-Establishes: every locked distribution whose marker holds for this
-    interpreter is installed at exactly the locked version, or `drift`
-    names it.
+Assumes: the lock is a pip requirements file, as tools/lock-requirements.sh
+    writes it: one requirement per distribution, `name==version`, with an
+    optional environment marker and `--hash` options, a trailing backslash
+    continuing a line.
+Establishes: every requirement pip would read from the lock is read here,
+    and each whose marker holds for this interpreter is installed at exactly
+    the locked version, or `drift` names it.
 Illegal after: reading a green of tools/verify.sh as one taken under other
     versions than the lock's.
 Held by: `read_lock` is the one reader of the lock here and refuses a line
-    it cannot read (Owner Guard); tests/test_requirements_lock.py crosses
-    the verdicts (Born-Green Pin, each naming its mutation).
+    that is not one requirement at one exact version (Owner Guard);
+    tests/test_requirements_lock.py crosses the verdicts (Born-Green Pin,
+    each naming its mutation).
 
 Not checked, by design: a distribution the interpreter holds and the lock
-does not name. The gate's environment is built from empty and cannot hold
-one, so an undeclared import that passes here fails there, loudly.
+does not name. pip is one on every lane of the gate, at the version the
+lane's interpreter ships.
 
 Usage: python tools/lock_drift.py LOCK
 """
 
 from __future__ import annotations
 
+import re
 import shlex
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -60,22 +63,52 @@ class Locked:
     applies: bool
 
 
+_COMMENT = re.compile(r"(^|\s+)#.*$")
+_HASH = re.compile(r"\s+--hash=\S+")
+
+
+def _logical_lines(text: str) -> Iterator[tuple[int, str]]:
+    """Each line of the lock as pip joins it: comments dropped, a trailing backslash continuing it."""
+    parts: list[str] = []
+    start = 0
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = _COMMENT.sub("", raw).rstrip()
+        if not parts:
+            start = number
+        if line.endswith("\\"):
+            parts.append(line[:-1])
+            continue
+        parts.append(line)
+        joined = " ".join(parts).strip()
+        parts = []
+        if joined:
+            yield start, joined
+    joined = " ".join(parts).strip()
+    if joined:
+        yield start, joined
+
+
 def read_lock(text: str) -> tuple[Locked, ...]:
     """Every distribution the lock names, and whether its marker holds here."""
     locked: list[Locked] = []
-    for number, raw in enumerate(text.splitlines(), start=1):
-        if not raw or raw[0] in " \t#":
-            continue
-        line = raw.removesuffix("\\").strip()
+    for number, joined in _logical_lines(text):
+        line = _HASH.sub("", f" {joined}").strip()
         try:
+            if not line or line.startswith("-"):
+                raise InvalidRequirement(line)
             requirement = Requirement(line)
         except InvalidRequirement:
-            raise UnreadableLock(f"line {number} is no requirement: {line}") from None
+            raise UnreadableLock(f"line {number} is no requirement: {joined}") from None
         specifiers = list(requirement.specifier)
-        if len(specifiers) != 1 or specifiers[0].operator != "==" or requirement.url or requirement.extras:
+        exact = len(specifiers) == 1 and specifiers[0].operator == "==" and not requirement.url and not requirement.extras
+        try:
+            version = Version(specifiers[0].version) if exact else None
+        except InvalidVersion:
+            version = None
+        if version is None:
             raise UnreadableLock(f"line {number} does not lock one exact version: {line}")
         applies = requirement.marker is None or requirement.marker.evaluate()
-        locked.append(Locked(requirement.name, Version(specifiers[0].version), applies))
+        locked.append(Locked(requirement.name, version, applies))
     if not locked:
         raise UnreadableLock("it names no distribution")
     return tuple(locked)
@@ -113,11 +146,11 @@ def main(argv: list[str]) -> int:
         return 2
     lock = Path(argv[0])
     try:
-        locked = read_lock(lock.read_text())
+        locked = read_lock(lock.read_text(encoding="utf-8"))
     except FileNotFoundError:
         print(f"no lock at {lock}: run from the checkout's root", file=sys.stderr)
         return 1
-    except UnreadableLock as unreadable:
+    except (OSError, UnicodeDecodeError, UnreadableLock) as unreadable:
         print(f"{lock} cannot be read as the gate's lock: {unreadable}", file=sys.stderr)
         return 1
     lines = drift(locked, installed_version)

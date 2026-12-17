@@ -667,10 +667,11 @@ Two standing facts bind the harness, and one authority stays put:
 - The gate installs one locked set of distributions. `requirements.txt`
   holds every distribution `pyproject.toml` declares and everything those
   pull in, each at one exact version with the hash of every file of that
-  version, and both lanes and the canary install it and nothing else
-  (`tools/install-locked.sh`; ADR-0028). So a green means the same tools on
-  every run, and a new release reaches the gate only as a pull request,
-  after the cooldown `.github/dependabot.yml` sets.
+  version, and both lanes and the canary install it and resolve nothing
+  (`tools/install-locked.sh`; ADR-0028). So a green means the same versions
+  on every run, and a new release reaches the gate only as a pull
+  request, after the cooldown `.github/dependabot.yml` sets. pip itself is
+  the interpreter's own and is not locked.
   `tools/lock-requirements.sh` writes the lock, and a requirement added to
   `pyproject.toml` is locked in the same change. `tools/verify.sh` refuses
   to run a check on an interpreter whose versions differ from the lock, so a

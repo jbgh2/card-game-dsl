@@ -35,7 +35,7 @@ supply-chain attacks. Read the same day:
 
 "Lock everything" (the operator, 2026-12-16), and of the two open
 Dependabot pull requests, 949 (the actions) and 950 (ruff): "fold them in as
-well". The gate installs `requirements.txt` and nothing else: every
+well". The gate installs `requirements.txt` and resolves nothing: every
 distribution `pyproject.toml` declares and everything those pull in, each at
 one exact version with the hash of every file of that version. The workflows
 name each action by its commit. A local check refuses to run on an
@@ -74,7 +74,8 @@ interpreter whose versions differ from the lock.
   lock. An environment several checkouts share holds one checkout's lock at
   a time, so a branch whose lock is older merges main forward.
 - A distribution an environment holds and the lock does not name is not
-  checked: the gate's environment is built from empty and cannot hold one.
+  checked. pip is one on every lane: it installs the lock, at the version
+  the lane's interpreter ships.
 - The first Dependabot pull request against the lock is the witness that it
   rewrites the hashes with the versions. That is not proven here.
 - The operator's, and not taken here: the repository setting that refuses a
