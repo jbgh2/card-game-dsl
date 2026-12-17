@@ -22,6 +22,23 @@ set -euo pipefail
 # changes nothing about its correctness.
 export LC_ALL=C
 
+# The clock and file-time reads have a BSD spelling and a GNU one, and the
+# page runs under either. `date -j` exists only in the BSD tool, so it tells
+# the two apart. Both spellings of `epoch_of_stamp` take one form only,
+# `YYYY-MM-DDTHH:MM:SSZ`: GNU `date -d` alone would read far more.
+STAMP='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+if date -j '+%s' > /dev/null 2>&1; then
+  epoch_of_stamp() { [[ "$1" =~ $STAMP ]] && date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$1" '+%s'; }
+  utc_of_epoch() { date -u -r "$1" "$2"; }
+  STAT_MTIME_NAME=(stat -f '%m|%N')
+  STAT_MTIME_SIZE_NAME=(stat -f '%m|%z|%N')
+else
+  epoch_of_stamp() { [[ "$1" =~ $STAMP ]] && date -u -d "$1" '+%s'; }
+  utc_of_epoch() { date -u -d "@$1" "$2"; }
+  STAT_MTIME_NAME=(stat -c '%Y|%n')
+  STAT_MTIME_SIZE_NAME=(stat -c '%Y|%s|%n')
+fi
+
 REPO="jbgh2/card-game-dsl"
 FLEET_CLONE="/Users/benh/Projects/cardlang-fleet"
 LOGS_DIR="$FLEET_CLONE/logs"
@@ -118,11 +135,11 @@ progress_line() {
   # and the pipe would carry the same SIGPIPE-under-pipefail hazard avoided
   # below.
   since_raw="$(sed -n 's/.*[[:space:]]since[[:space:]]\([^[:space:]][^[:space:]]*\).*/\1/p;q' "$holder" 2>/dev/null)" || since_raw=""
-  since_epoch="$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$since_raw" '+%s' 2>/dev/null)" || since_epoch=""
+  since_epoch="$(epoch_of_stamp "$since_raw" 2>/dev/null)" || since_epoch=""
   [ -n "$since_epoch" ] || { not_derivable "lock holder carries no start time" "$holder"; return 0; }
 
   [ -d "$root" ] || { not_derivable "no transcript directory" "$root"; return 0; }
-  listing="$(find "$root" -maxdepth 1 -name '*.jsonl' -exec stat -f '%m|%N' {} + 2>/dev/null)" || listing=""
+  listing="$(find "$root" -maxdepth 1 -name '*.jsonl' -exec "${STAT_MTIME_NAME[@]}" {} + 2>/dev/null)" || listing=""
   [ -n "$listing" ] || { not_derivable "no transcript files" "$root"; return 0; }
   # awk, not `sort -rn | head -1`: head closing the pipe early can leave sort
   # killed by SIGPIPE, which pipefail would report as a failed derivation.
@@ -167,7 +184,7 @@ progress_line() {
   if [ "${#work}" -gt "$PROGRESS_TEXT_LIMIT" ]; then
     work="$(printf '%s' "$work" | cut -c"1-$PROGRESS_TEXT_LIMIT") ..."
   fi
-  clock="$(date -u -r "$newest_mtime" '+%H:%MZ' 2>/dev/null)" || clock="?"
+  clock="$(utc_of_epoch "$newest_mtime" '+%H:%MZ' 2>/dev/null)" || clock="?"
   printf 'currently: %s (step %s, %s)' "$work" "$steps" "${clock:-?}"
 }
 
@@ -351,7 +368,7 @@ else
   find "$LOGS_DIR" -maxdepth 1 \
     \( -name 'warden-*.log' -o -name 'dispatcher-*.log' \
        -o -name 'launchd-*.out' -o -name 'launchd-*.err' \) \
-    -exec stat -f '%m|%z|%N' {} + 2> "$TMP/runs.err" | sort -rn > "$TMP/runs.all"
+    -exec "${STAT_MTIME_SIZE_NAME[@]}" {} + 2> "$TMP/runs.err" | sort -rn > "$TMP/runs.all"
   runs_rc=$?
   set -e
   if [ "$runs_rc" -ne 0 ]; then
@@ -365,7 +382,7 @@ else
     emit '<tr><th>log</th><th>mtime (UTC)</th><th>bytes</th><th>last line</th></tr>'
     while IFS='|' read -r r_mtime r_size r_path; do
       [ -n "$r_path" ] || continue
-      r_when="$(date -u -r "$r_mtime" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '?')"
+      r_when="$(utc_of_epoch "$r_mtime" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '?')"
       emit "<tr><td>$(esc "$(basename "$r_path")")</td><td>$(esc "$r_when")</td><td>$(esc "$r_size")</td><td class=\"mono\">$(log_last_line_html "$r_path")</td></tr>"
     done < "$TMP/runs.top"
     emit '</table>'
