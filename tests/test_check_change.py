@@ -552,8 +552,9 @@ def _ci_runs() -> list[str]:
     """The check job's single-line `run:` lines no other lane owns, read by a YAML parser.
 
     The parse is independent of `read_gate`; the two facts both read are
-    the step's `if:` naming a lane other than `laptop`, and a step running
-    `tools/ci-reuse.sh`, which keeps the gate's record and checks nothing.
+    the step's `if:` naming a lane other than `laptop` (under `always()` or
+    not), and a step running `tools/ci-reuse.sh`, which keeps the gate's
+    record and checks nothing.
     """
     import yaml
 
@@ -562,7 +563,10 @@ def _ci_runs() -> list[str]:
         step["run"].strip() for step in workflow["jobs"]["check"]["steps"]
         if "run" in step and "\n" not in step["run"].strip()
         and not step["run"].startswith("tools/ci-reuse.sh ")
-        and not re.fullmatch(r"needs\.route\.outputs\.lane == '(?!laptop')[^']+'", step.get("if", ""))
+        and not re.fullmatch(
+            r"(\$\{\{ always\(\) && )?needs\.route\.outputs\.lane == '(?!laptop')[^']+'(?(1) \}\})",
+            step.get("if", ""),
+        )
     ]
 
 
@@ -688,6 +692,23 @@ def test_a_check_under_the_gates_reuse_condition_is_read_as_the_check() -> None:
     conditioned = f"      - name: Types\n        if: {cc._REUSE_IF}\n        run: mypy\n"
     gate, _ = cc.read_gate(_CI_HEAD + _CI_GATE.replace(types, conditioned))
     assert [g.check for g in gate] == [C.GATE_IMPORT, C.TYPECHECK, C.LANGUAGE_SUITE, C.RIGS]
+
+
+def test_another_lanes_step_under_always_is_that_lanes() -> None:
+    """Red under: `_LANE_IF` reading only the bare lane condition (the release is then refused as a check)."""
+    sprite = (
+        "      - name: Take\n        if: needs.route.outputs.lane == 'sprite'\n"
+        "        shell: bash\n        run: python3 tools/ci_sprite.py enter\n"
+    )
+    release = (
+        "      - name: Release\n        if: ${{ always() && needs.route.outputs.lane == 'sprite' }}\n"
+        "        shell: bash\n        run: python3 tools/ci_sprite.py leave\n"
+    )
+    gate, setup = cc.read_gate(_CI_HEAD + sprite + _CI_GATE + release)
+    assert [g.check for g in gate] == [C.GATE_IMPORT, C.TYPECHECK, C.LANGUAGE_SUITE, C.RIGS]
+    assert setup[1:] == ("`Take` (the sprite lane's step)", "`Release` (the sprite lane's step)")
+    with pytest.raises(cc.SelectionError, match="cannot read"):
+        cc.read_gate(_CI_HEAD + _CI_GATE + release.replace("'sprite' }}", "'sprite' || failure() }}"))
 
 
 def test_the_gates_record_steps_are_read_as_no_check() -> None:
