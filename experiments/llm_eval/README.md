@@ -47,6 +47,10 @@ The agent layer sits at the OpenSpiel seam, outside the language.
 pip install -e ".[dev,openspiel]"
 ```
 
+That takes the newest release of each dependency. `tools/install-locked.sh
+PYTHON` installs the exact versions the merge gate runs, which
+`tools/verify.sh` requires.
+
 Analysis alone needs neither — see [`REVIEWER.md`](REVIEWER.md), which recomputes
 every published number with the standard library and no API key.
 
