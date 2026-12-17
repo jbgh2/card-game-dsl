@@ -9,6 +9,11 @@
 # form of the CI step that proves the openspiel extra is installed, and
 # prints `import MODULE: ok`.
 #
+# Before any of the three it asks tools/lock_drift.py whether the
+# interpreter holds the versions requirements.txt locks, and refuses to run
+# when it does not: a green taken under other versions says nothing about
+# the gate.
+#
 # The interpreter, first found wins, named on stderr:
 #   1. the .venv beside the main worktree (`git rev-parse --git-common-dir`),
 #      which every linked worktree shares (the venv-and-worktrees convention);
@@ -43,6 +48,15 @@ else
   exit 2
 fi
 echo "verify.sh: interpreter $py ($why)" >&2
+
+# A check runs only under the versions the gate installs (tools/lock_drift.py
+# owns the comparison and the refusal's words). Everything it prints goes to
+# stderr: stdout is the check's alone.
+here=$(cd "$(dirname "$0")" && pwd)
+if ! "$py" "$here/lock_drift.py" "$here/../requirements.txt" >&2; then
+  echo "verify.sh: refused: $tool did not run" >&2
+  exit 2
+fi
 
 # mypy runs with no PYTHONPATH, as CI runs it: mypy reads a PYTHONPATH
 # entry as installed packages and silences every error in the modules it

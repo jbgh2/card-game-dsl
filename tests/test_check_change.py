@@ -67,10 +67,10 @@ does not prove:  that a rule's trigger is the right one -- the expected
             run time) is outside it, and only the language suite in CI
             covers it. Nor that half is the right share to stop at:
             it is a designed line, and no test times a run under it. Nor
-            that the local
-            environment matches CI's: an interpreter without the
-            `openspiel` extra skips the readiness proofs, and a venv older
-            than `pyproject.toml` can hold a package the spec dropped.
+            that the local environment holds nothing the gate's lacks:
+            `tools/verify.sh` refuses an interpreter whose versions differ
+            from the lock (tests/test_requirements_lock.py), and a package
+            the lock does not name stays where it is, unchecked.
 """
 
 from __future__ import annotations
@@ -242,6 +242,7 @@ _AUTHORED: tuple[Cell, ...] = tuple(
         (M, "tools/lane-of.sh", False, set()),
         (A, "tools/zz_probe.py", False, {C.TYPECHECK, C.CENSUS_PINS}),
         (M, "pyproject.toml", False, {C.TYPECHECK, C.RIGS}),
+        (M, "requirements.txt", False, {C.TYPECHECK, C.RIGS}),
         (M, "conftest.py", False, {C.TYPECHECK}),
     )
 )
@@ -265,6 +266,7 @@ NAMED_FILES: tuple[tuple[str, str], ...] = (
     ("docs/harness.md", "the misuse probes"),
     (".github/workflows/ci.yml", "READER_ANCHORS and `_ci_runs`"),
     ("pyproject.toml", "_AUTHORED"),
+    ("requirements.txt", "_AUTHORED"),
     ("docs/glossary/library.md", "READER_ANCHORS"),
     ("docs/authoring.md", "READER_ANCHORS"),
     ("tests/rejections", "READER_ANCHORS"),
@@ -745,6 +747,7 @@ def test_the_default_leaves_unreached_gate_checks_to_ci() -> None:
     [
         ("cardlang/parse.py", "cardlang/parse.py"),
         ("pyproject.toml", "pyproject.toml (mypy's configuration)"),
+        ("requirements.txt", "requirements.txt (the versions the gate installs, mypy's among them)"),
         ("tools/zz_probe.py", "tools/zz_probe.py (outside mypy's `files`: checked only through a module that imports it)"),
     ],
 )

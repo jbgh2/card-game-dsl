@@ -664,6 +664,18 @@ Two standing facts bind the harness, and one authority stays put:
   always runs the checks, and a hosted runner, which keeps nothing, always
   runs them. The repository variable `CI_REUSE` set to `off` runs the
   checks on every job, and setting it is the operator's.
+- The gate installs one locked set of distributions. `requirements.txt`
+  holds every distribution `pyproject.toml` declares and everything those
+  pull in, each at one exact version with the hash of every file of that
+  version, and both lanes and the canary install it and nothing else
+  (`tools/install-locked.sh`; ADR-0028). So a green means the same tools on
+  every run, and a new release reaches the gate only as a pull request,
+  after the cooldown `.github/dependabot.yml` sets.
+  `tools/lock-requirements.sh` writes the lock, and a requirement added to
+  `pyproject.toml` is locked in the same change. `tools/verify.sh` refuses
+  to run a check on an interpreter whose versions differ from the lock, so a
+  local green is taken under the gate's versions or not at all. The
+  workflows name each action by its commit.
 - The repo is public with a self-hosted runner: **workflow runs from
   forks are never approved** — not by an agent, not on request, not for a
   plausible-looking contribution. First-contributor runs stay pending
