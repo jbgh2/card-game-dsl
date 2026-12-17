@@ -41,8 +41,8 @@ keep-awake hold and the job's claim on the Sprite. A job whose driver stops
 polling loses the claim after STALE_SECONDS and its processes are stopped by
 the job that takes it.
 
-Needs python3 (standard library only) on both machines, and bash and git on
-the Sprite.
+Needs python3 at 3.9 or later (standard library only) on both machines, and
+bash and git on the Sprite.
 """
 
 from __future__ import annotations
@@ -540,24 +540,24 @@ def _release(root: pathlib.Path, job: str) -> dict[str, Any]:
 def agent(argv: list[str]) -> int:
     root, job = _here()
     jobdir = root / "jobs" / job
+    verb, args = (argv[0] if argv else ""), argv[1:]
     try:
-        match argv:
-            case ["acquire"]:
-                answer = _acquire(root, job)
-            case ["checkout", url, sha]:
-                answer = _checkout(root, job, url, sha)
-            case ["start", number]:
-                answer = _start(jobdir, number)
-            case ["supervise", number]:
-                _supervise(root, jobdir, number)
-                return 0
-            case ["poll", number, offset]:
-                answer = _poll(root, job, jobdir, number, int(offset))
-            case ["release"]:
-                answer = _release(root, job)
-            case _:
-                print(f"ci_sprite.py: unknown agent verb: {argv}", file=sys.stderr)
-                return 2
+        if verb == "acquire" and not args:
+            answer = _acquire(root, job)
+        elif verb == "checkout" and len(args) == 2:
+            answer = _checkout(root, job, args[0], args[1])
+        elif verb == "start" and len(args) == 1:
+            answer = _start(jobdir, args[0])
+        elif verb == "supervise" and len(args) == 1:
+            _supervise(root, jobdir, args[0])
+            return 0
+        elif verb == "poll" and len(args) == 2:
+            answer = _poll(root, job, jobdir, args[0], int(args[1]))
+        elif verb == "release" and not args:
+            answer = _release(root, job)
+        else:
+            print(f"ci_sprite.py: unknown agent verb: {argv}", file=sys.stderr)
+            return 2
     except Refused as refused:
         print(f"ci_sprite.py: {refused}", file=sys.stderr)
         return 1
@@ -567,15 +567,14 @@ def agent(argv: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     try:
-        match argv:
-            case ["enter"]:
-                return enter()
-            case ["step", script]:
-                return step(script)
-            case ["leave"]:
-                return leave()
-            case ["agent", *rest]:
-                return agent(rest)
+        if argv == ["enter"]:
+            return enter()
+        if len(argv) == 2 and argv[0] == "step":
+            return step(argv[1])
+        if argv == ["leave"]:
+            return leave()
+        if argv[:1] == ["agent"]:
+            return agent(argv[1:])
     except Lost as lost:
         _fail(f"the Sprite could not be used, so this is no verdict on the change: {lost}")
     except Refused as refused:
