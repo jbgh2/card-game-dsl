@@ -42,6 +42,8 @@
 #        ci-route.sh --decide   reads a facts object on stdin and prints
 #                               `<laptop|sprite|hosted|probe><TAB><reason>`;
 #                               the seam tests/test_ci_route.py drives.
+#        ci-route.sh --sprite   asks the Sprite and prints `ready` or `absent`;
+#                               the same seam, for the one call rule 4 makes.
 # Needs gh (GH_TOKEN with actions: write), jq and curl.
 set -euo pipefail
 
@@ -53,6 +55,9 @@ PROBE_WAIT_SECONDS=60
 PROBE_WORKFLOW=runner-probe.yml
 PROBE_REF=ci-probe-anchor
 SPRITES_API=${CI_SPRITE_API:-https://api.sprites.dev/v1}
+# The version every request names (tools/ci_sprite.py names the same one). The
+# API answers a request that names none as its older version.
+SPRITES_API_VERSION=2026-12-01
 
 DECIDE='
 def pool: (.labels // []) | index("self-hosted") != null;
@@ -141,11 +146,29 @@ decide() {
   printf '%s\n' "$out"
 }
 
+sprite() {
+  # Prints `ready` or `absent`.
+  if [ -z "${CI_SPRITE:-}" ] || [ -z "${SPRITES_TOKEN:-}" ]; then
+    echo absent
+  elif curl -fsS -m 15 -o /dev/null -H "Authorization: Bearer $SPRITES_TOKEN" \
+      -H "Sprites-Api-Version: $SPRITES_API_VERSION" \
+      "$SPRITES_API/sprites/$CI_SPRITE" 2>/dev/null; then
+    echo ready
+  else
+    echo "::warning title=ci-route::the Sprite $CI_SPRITE did not answer; the pick goes without it" >&2
+    echo absent
+  fi
+}
+
 if [ "${1:-}" = "--decide" ]; then
   decide
   exit $?
 fi
-[ $# -eq 0 ] || { echo "usage: ci-route.sh | ci-route.sh --decide < facts.json" >&2; exit 2; }
+if [ "${1:-}" = "--sprite" ]; then
+  sprite
+  exit $?
+fi
+[ $# -eq 0 ] || { echo "usage: ci-route.sh | ci-route.sh --decide < facts.json | ci-route.sh --sprite" >&2; exit 2; }
 
 REPO=${GITHUB_REPOSITORY:?ci-route.sh runs inside GitHub Actions}
 ME=${GITHUB_RUN_ID:?}
@@ -182,19 +205,6 @@ facts() {
     --argjson hosted "$HOSTED_MINUTES" --argjson stale "$STALE_MINUTES" \
     '{force: $force, me: $me, now: now, laptop_minutes: $laptop, sprite_minutes: $box,
       hosted_minutes: $hosted, stale_minutes: $stale, probe: $probe, sprite: $sprite, runs: $runs}'
-}
-
-sprite() {
-  # Prints `ready` or `absent`.
-  if [ -z "${CI_SPRITE:-}" ] || [ -z "${SPRITES_TOKEN:-}" ]; then
-    echo absent
-  elif curl -fsS -m 15 -o /dev/null -H "Authorization: Bearer $SPRITES_TOKEN" \
-      "$SPRITES_API/sprites/$CI_SPRITE" 2>/dev/null; then
-    echo ready
-  else
-    echo "::warning title=ci-route::the Sprite $CI_SPRITE did not answer; the pick goes without it" >&2
-    echo absent
-  fi
 }
 
 probe() {
