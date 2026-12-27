@@ -1,11 +1,12 @@
-"""The gate's `check` job goes to the laptop when the laptop will finish it first.
+"""The gate's `check` job goes to a free laptop, and otherwise where it finishes first.
 
-`tools/ci-route.sh` picks the runner for the merge gate's `check` job: the
-self-hosted pool (the operator's laptop) or a GitHub-hosted runner
-(docs/harness.md, "The physical layer"; ADR-0022). A wrong pick has no
-error to show for itself. Sent to a sleeping laptop, a head waits for a lid
-to open; sent to a hosted runner past a free laptop, it takes the slow lane
-for nothing. So the pick is a pure function of stated facts, and this module
+`tools/ci-route.sh` picks the lane for the merge gate's `check` job: the
+self-hosted pool (the operator's laptop), the Sprite, or a GitHub-hosted
+runner (docs/harness.md, "The physical layer"; ADR-0022, ADR-0028). A wrong
+pick has no error to show for itself. Sent to a sleeping laptop, a head
+waits for a lid to open; sent to the Sprite past a free laptop, it spends
+money for nothing; sent to a hosted runner past either, it takes the slow
+lane. So the pick is a pure function of stated facts, and this module
 crosses those facts.
 
 Contract (decisions.md "Closed-domain completeness", write-time triage)
@@ -13,23 +14,28 @@ Contract (decisions.md "Closed-domain completeness", write-time triage)
 Assumes:      `ci-route.sh --decide` runs the same jq program the route job
               runs live; the live path only gathers the facts and sends the
               probe.
-Establishes:  one of three answers for every fact set -- `laptop`, `hosted`,
-              or `probe` (ask the laptop, then decide again) -- with the
-              reason beside it.
+Establishes:  one of four answers for every fact set -- `laptop`, `sprite`,
+              `hosted`, or `probe` (ask the laptop, then decide again) --
+              with the reason beside it.
 Now illegal:  a forced lane the script does not name passing as `auto`; a
-              job status the script has not classified counting as nothing.
+              job status the script has not classified counting as nothing;
+              a Sprite state the script does not name passing as absent.
 
 Completeness ledger
 -------------------
-property:   the pick is `laptop` exactly when the laptop is known alive and
-            its load plus one gate job fits inside the hosted lane's time;
-            `probe` exactly when nothing yet shows the laptop alive or
-            silent; `hosted` otherwise.
-domain:     the forced lane {auto, laptop, hosted, anything else} x the
-            probe {not sent, answered, silent} x what each other run of the
-            workflow contributes {nothing, a pool job running, a pool job
-            waiting, an older run still routing}. The job-status axis is
-            GitHub's own six values, enumerated in `_JOB_STATUSES`.
+property:   the pick is `probe` exactly when nothing yet shows the laptop
+            alive or silent; `laptop` when the laptop is known alive with
+            no gate job of its own; and otherwise the lane, of those that
+            can take the job, where the job finishes first, a tie going to
+            the laptop and then the Sprite.
+domain:     the forced lane {auto, laptop, sprite, hosted, anything else}
+            x the probe {not sent, answered, silent} x the Sprite {absent,
+            ready, anything else} x what each other run of the workflow
+            contributes {nothing, a pool job running, a pool job waiting,
+            a Sprite job running, a job on the hosted lane, an older run
+            still routing}. The job-status axis is GitHub's own six
+            values, enumerated in `_JOB_STATUSES`, crossed with the pool
+            and with the Sprite.
 registry:   `_JOB_STATUSES` is GitHub's documented job status set; the
             script classifies by exclusion (running, finished, everything
             else waits), so a seventh value lands as a waiting job, the
@@ -40,7 +46,13 @@ does not prove:  that the facts are true. The live gather reads GitHub's
             run and job lists, and a run whose route has just finished can
             show its `check` job for a moment with no labels, which counts
             as nothing. Nor that a laptop which answered the probe stays
-            awake for the job it is then given. The three workflow tests
+            awake for the job it is then given. Nor that a lane's minutes
+            are right: a pool job past its nominal minutes counts as no
+            minutes left, and a Sprite job is told from any other job on a
+            hosted Linux runner only by the `check` name. Nor that the
+            Sprite which answered the route still answers the job; that
+            failure is the driver's to report (tests/test_ci_sprite.py).
+            The three workflow tests
             read ci.yml's clauses as text; that GitHub fails `check` behind
             a failed route is shown by a run, not by a parse.
 red under:  `test_one_job_ahead_fits_and_two_do_not` fails if the load sum
@@ -48,6 +60,12 @@ red under:  `test_one_job_ahead_fits_and_two_do_not` fails if the load sum
             fails if a silent probe falls through to the load comparison;
             `test_every_job_status_is_classified` fails if a status is
             dropped from the waiting side;
+            `test_a_free_laptop_takes_the_job_whatever_the_minutes_say`
+            fails if the free laptop is left to the comparison;
+            `test_the_sprites_jobs_run_one_after_another` fails if a second
+            Sprite job counts as no load;
+            `test_an_older_run_still_routing_takes_its_lane_first` fails if
+            an older run is charged to the laptop alone;
             `test_a_failed_route_fails_the_gate_and_does_not_skip_it` fails
             if `check` loses its condition or its first step.
 """
@@ -66,6 +84,8 @@ _SCRIPT = _REPO / "tools" / "ci-route.sh"
 
 _POOL = ["self-hosted", "cardlang"]
 _HOSTED = ["macos-latest"]
+# The Sprite lane's job sits on a hosted Linux runner and drives the Sprite.
+_BOX = ["ubuntu-latest"]
 _NOW = 1_800_000_000
 _ME = 500
 
@@ -118,17 +138,30 @@ def _routing(run_id: int, status: str = "in_progress") -> Run:
     }
 
 
-def _pick(runs: list[Run], probe: str | None = None, force: str = "auto") -> _Pick:
+def _on_sprite(run_id: int, minutes_in: float) -> Run:
+    return _decided(run_id, _job("check", "in_progress", _BOX, minutes_in))
+
+
+def _pick(
+    runs: list[Run],
+    probe: str | None = None,
+    force: str = "auto",
+    sprite: str | None = None,
+    minutes: tuple[int, int] = (20, 22),
+) -> _Pick:
     facts = {
         "force": force,
         "me": _ME,
         "now": _NOW,
-        "laptop_minutes": 20,
+        "laptop_minutes": minutes[0],
+        "sprite_minutes": minutes[1],
         "hosted_minutes": 55,
         "stale_minutes": 45,
         "probe": probe,
         "runs": runs,
     }
+    if sprite is not None:
+        facts["sprite"] = sprite
     proc = subprocess.run(
         [str(_SCRIPT), "--decide"],
         input=json.dumps(facts),
@@ -141,8 +174,14 @@ def _pick(runs: list[Run], probe: str | None = None, force: str = "auto") -> _Pi
     return _Pick(proc.returncode, lane, reason, proc.stderr)
 
 
-def _lane(runs: list[Run], probe: str | None = None, force: str = "auto") -> str:
-    pick = _pick(runs, probe, force)
+def _lane(
+    runs: list[Run],
+    probe: str | None = None,
+    force: str = "auto",
+    sprite: str | None = None,
+    minutes: tuple[int, int] = (20, 22),
+) -> str:
+    pick = _pick(runs, probe, force, sprite, minutes)
     assert pick.returncode == 0, pick.stderr
     assert pick.reason, "every pick states its reason"
     return pick.lane
@@ -237,6 +276,93 @@ def test_every_job_status_is_classified(status: str) -> None:
     assert _lane(pair, probe="answered") == expected
 
 
+def test_the_laptop_is_asked_first_with_a_sprite_ready() -> None:
+    assert _lane([], sprite="ready") == "probe"
+    assert _lane([_on_sprite(400, 2)], sprite="ready") == "probe"
+
+
+@pytest.mark.parametrize("minutes", [(20, 22), (30, 10), (54, 1)])
+def test_a_free_laptop_takes_the_job_whatever_the_minutes_say(minutes: tuple[int, int]) -> None:
+    assert _lane([], probe="answered", sprite="ready", minutes=minutes) == "laptop"
+    assert _lane([_on_sprite(400, 2)], probe="answered", sprite="ready", minutes=minutes) == "laptop"
+
+
+def test_a_busy_laptop_sends_the_job_to_the_sprite() -> None:
+    assert _lane([_running(400, minutes_in=2)], sprite="ready") == "sprite"  # 22 against 18 + 20
+    assert _lane([_waiting(400)], probe="answered", sprite="ready") == "sprite"  # 22 against 20 + 20
+    assert _lane([_running(400, minutes_in=2)], sprite="absent") == "laptop"
+
+
+def test_a_laptop_about_to_finish_keeps_the_job() -> None:
+    assert _lane([_running(400, minutes_in=19)], sprite="ready") == "laptop"  # 1 + 20 against 22
+    assert _lane([_running(400, minutes_in=18)], sprite="ready") == "laptop"  # the tie
+    assert _lane([_running(400, minutes_in=17)], sprite="ready") == "sprite"  # 23 against 22
+
+
+def test_a_silent_laptop_sends_the_job_to_the_sprite() -> None:
+    assert _lane([], probe="silent", sprite="ready") == "sprite"
+    assert _lane([_running(400, minutes_in=50)], probe="silent", sprite="ready") == "sprite"
+    assert _lane([], probe="silent", sprite="absent") == "hosted"
+
+
+def test_the_sprites_jobs_run_one_after_another() -> None:
+    one, two = _on_sprite(400, 2), _on_sprite(401, 1)
+    assert _lane([one], probe="silent", sprite="ready") == "sprite"  # 22 - 2 + 22
+    assert _lane([one, two], probe="silent", sprite="ready") == "hosted"  # 44 - 2 + 22
+    # The oldest job's minutes come off the whole queue: 44 - 11 + 22 == 55, the tie.
+    assert _lane([_on_sprite(400, 11), two], probe="silent", sprite="ready") == "sprite"
+    assert _lane([_on_sprite(400, 10), two], probe="silent", sprite="ready") == "hosted"
+    # A queue on both: the laptop at 18 + 20 beats the Sprite at 20 + 22.
+    assert _lane([_running(402, minutes_in=2), one], sprite="ready") == "laptop"
+
+
+def test_a_sprite_job_past_its_minutes_is_no_load() -> None:
+    assert _lane([_on_sprite(400, 80)], probe="silent", sprite="ready") == "sprite"
+
+
+def test_an_older_run_still_routing_takes_its_lane_first() -> None:
+    # The older run takes the free laptop, so this one finishes first on the Sprite.
+    assert _lane([_routing(400)], probe="answered", sprite="ready") == "sprite"
+    # Two older runs take the laptop and the Sprite: 20 + 20 against 22 + 22.
+    assert _lane([_routing(400), _routing(401)], probe="answered", sprite="ready") == "laptop"
+    # A younger run yields.
+    assert _lane([_routing(600)], probe="answered", sprite="ready") == "laptop"
+
+
+def test_jobs_on_the_other_lanes_are_not_sprite_load() -> None:
+    hosted = _decided(400, _job("check", "in_progress", _HOSTED, 2))
+    pool = _running(401, minutes_in=2)
+    canary: Run = {
+        "id": 402,
+        "jobs": [
+            _job("route", "completed", []),
+            _job("check", "completed", []),
+            _job("canary", "in_progress", _BOX, 40),
+        ],
+    }
+    # With the Sprite free it finishes first; were any of these its load, the laptop would.
+    assert _lane([hosted, pool, canary], sprite="ready") == "sprite"
+    assert _lane([hosted, pool, canary, _on_sprite(403, 1)], sprite="ready") == "laptop"
+
+
+@pytest.mark.parametrize("status", _JOB_STATUSES)
+def test_every_job_status_is_classified_on_the_sprite(status: str) -> None:
+    pair = [
+        _decided(400, _job("check", status, _BOX, 2)),
+        _decided(401, _job("check", status, _BOX, 2)),
+    ]
+    # Two unfinished jobs are 44 minutes of queue, past the hosted lane with this one added.
+    expected = "sprite" if status == "completed" else "hosted"
+    assert _lane(pair, probe="silent", sprite="ready") == expected
+
+
+@pytest.mark.parametrize("state", ["Ready", "unreachable", ""])
+def test_an_unknown_sprite_state_is_refused(state: str) -> None:
+    pick = _pick([], probe="silent", sprite=state)
+    assert pick.returncode != 0
+    assert "Sprite" in pick.stderr
+
+
 @pytest.mark.parametrize(
     ("force", "probe", "expected"),
     [
@@ -244,6 +370,8 @@ def test_every_job_status_is_classified(status: str) -> None:
         ("hosted", None, "hosted"),
         ("laptop", "silent", "laptop"),
         ("laptop", None, "laptop"),
+        ("sprite", "answered", "sprite"),
+        ("sprite", None, "sprite"),
         ("", None, "probe"),
     ],
 )
@@ -251,12 +379,17 @@ def test_a_forced_lane_wins(force: str, probe: str | None, expected: str) -> Non
     assert _lane([], probe=probe, force=force) == expected
 
 
-@pytest.mark.parametrize("force", ["Hosted", "github", "off", "auto "])
+def test_a_forced_lane_wins_past_a_ready_sprite_and_a_forced_sprite_past_an_absent_one() -> None:
+    assert _lane([], probe="silent", force="hosted", sprite="ready") == "hosted"
+    assert _lane([], probe="answered", force="sprite", sprite="absent") == "sprite"
+
+
+@pytest.mark.parametrize("force", ["Hosted", "github", "off", "auto ", "Sprite"])
 def test_an_unknown_forced_lane_is_refused_by_name(force: str) -> None:
     pick = _pick([], force=force)
     assert pick.returncode == 2
     assert "CI_ROUTE" in pick.stderr
-    for valid in ("auto", "laptop", "hosted"):
+    for valid in ("auto", "laptop", "sprite", "hosted"):
         assert valid in pick.stderr
 
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # tools/install-locked.sh — installs the gate's environment into one
 # interpreter: every distribution requirements.txt locks, then this checkout
-# itself (docs/harness.md, "The physical layer"; ADR-0028).
+# itself (docs/harness.md, "The physical layer"; ADR-0029).
 #
-# The one install the merge gate runs, on either lane and in the canary, and
+# The one install the merge gate runs, on every lane and in the canary, and
 # the one that brings a desk's environment back to the gate's. pip installs
 # the lock under `--require-hashes`, so a distribution the lock does not
 # name, a version it does not give, or a file whose hash it does not hold is

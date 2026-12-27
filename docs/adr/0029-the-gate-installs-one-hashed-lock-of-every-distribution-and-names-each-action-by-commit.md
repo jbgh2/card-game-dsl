@@ -1,4 +1,4 @@
-# ADR-0028: The gate installs one hashed lock of every distribution, and names each action by commit
+# ADR-0029: The gate installs one hashed lock of every distribution, and names each action by commit
 
 - **Status:** Accepted
 - **Date:** 2026-12-16

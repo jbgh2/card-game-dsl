@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/lock-requirements.sh — writes requirements.txt, the one set of
 # distributions the merge gate installs (docs/harness.md, "The physical
-# layer"; ADR-0028).
+# layer"; ADR-0029).
 #
 # The lock holds every distribution `pyproject.toml` declares — the runtime
 # dependencies, the `dev` and `openspiel` extras, and the build backend —

@@ -3,7 +3,7 @@
 tools/verify.sh runs this under the interpreter it chose, before the check
 it was asked for, and refuses the check when this reports a difference: a
 local green is evidence about the merge gate only when the two ran the same
-distributions (docs/harness.md, "The physical layer"; ADR-0028).
+distributions (docs/harness.md, "The physical layer"; ADR-0029).
 
 Contract
 --------
