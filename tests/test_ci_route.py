@@ -12,7 +12,8 @@ crosses those facts.
 Contract (decisions.md "Closed-domain completeness", write-time triage)
 -----------------------------------------------------------------------
 Assumes:      `ci-route.sh --decide` runs the same jq program the route job
-              runs live; the live path only gathers the facts and sends the
+              runs live, and `ci-route.sh --sprite` the same call to the
+              Sprite; the live path only gathers the facts and sends the
               probe.
 Establishes:  one of four answers for every fact set -- `laptop`, `sprite`,
               `hosted`, or `probe` (ask the laptop, then decide again) --
@@ -35,7 +36,10 @@ domain:     the forced lane {auto, laptop, sprite, hosted, anything else}
             a Sprite job running, a job on the hosted lane, an older run
             still routing}. The job-status axis is GitHub's own six
             values, enumerated in `_JOB_STATUSES`, crossed with the pool
-            and with the Sprite.
+            and with the Sprite. The Sprite's own state comes from one
+            call, crossed over {no name, no token, it answers, it refuses
+            the token, it is asked without an API version, nothing
+            listens}.
 registry:   `_JOB_STATUSES` is GitHub's documented job status set; the
             script classifies by exclusion (running, finished, everything
             else waits), so a seventh value lands as a waiting job, the
@@ -52,6 +56,9 @@ does not prove:  that the facts are true. The live gather reads GitHub's
             hosted Linux runner only by the `check` name. Nor that the
             Sprite which answered the route still answers the job; that
             failure is the driver's to report (tests/test_ci_sprite.py).
+            Nor what the Sprite's API does with a request that names no
+            version: `_SpriteApi` refuses one, where docs.fly.io/sprites/api
+            says the older API answers it.
             The three workflow tests
             read ci.yml's clauses as text; that GitHub fails `check` behind
             a failed route is shown by a run, not by a parse.
@@ -66,15 +73,21 @@ red under:  `test_one_job_ahead_fits_and_two_do_not` fails if the load sum
             Sprite job counts as no load;
             `test_an_older_run_still_routing_takes_its_lane_first` fails if
             an older run is charged to the laptop alone;
+            `test_a_sprite_that_answers_is_ready` fails if the call drops
+            its API version or its token;
             `test_a_failed_route_fails_the_gate_and_does_not_skip_it` fails
             if `check` loses its condition or its first step.
 """
 
 from __future__ import annotations
 
+import http.server
 import json
+import os
 import pathlib
 import subprocess
+import threading
+from collections.abc import Iterator
 from typing import NamedTuple
 
 import pytest
@@ -391,6 +404,105 @@ def test_an_unknown_forced_lane_is_refused_by_name(force: str) -> None:
     assert "CI_ROUTE" in pick.stderr
     for valid in ("auto", "laptop", "sprite", "hosted"):
         assert valid in pick.stderr
+
+
+# The one call that says whether the Sprite can take a job.
+
+_SPRITE = "gate-box"
+_TOKEN = "fm2_the-token-under-test"
+# The API version the stand-in is written from (tests/test_ci_sprite.py pins
+# the script's and the driver's to it).
+_VERSION = "2026-12-01"
+
+
+class _SpriteApi:
+    """A stand-in that knows one Sprite, one token and one API version."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args: object) -> None:
+                pass
+
+            def do_GET(self) -> None:
+                outer.asked.append(self.path)
+                if self.headers.get("Authorization") != f"Bearer {_TOKEN}":
+                    code = 401
+                elif self.headers.get("Sprites-Api-Version") != _VERSION:
+                    code = 400
+                elif self.path != f"/v1/sprites/{_SPRITE}":
+                    code = 404
+                else:
+                    code = 200
+                self.send_response(code)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_address[1]}/v1"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+@pytest.fixture
+def sprite_api() -> Iterator[_SpriteApi]:
+    api = _SpriteApi()
+    yield api
+    api.close()
+
+
+def _asked(api: str, **settings: str) -> subprocess.CompletedProcess[str]:
+    env = {"PATH": os.environ["PATH"], "CI_SPRITE_API": api, **settings}
+    return subprocess.run(
+        [str(_SCRIPT), "--sprite"], env=env, capture_output=True, text=True, check=False, cwd=str(_REPO),
+    )
+
+
+def test_a_sprite_that_answers_is_ready(sprite_api: _SpriteApi) -> None:
+    asked = _asked(sprite_api.url, CI_SPRITE=_SPRITE, SPRITES_TOKEN=_TOKEN)
+    assert (asked.returncode, asked.stdout, asked.stderr) == (0, "ready\n", "")
+    assert sprite_api.asked == [f"/v1/sprites/{_SPRITE}"]
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"CI_SPRITE": _SPRITE, "SPRITES_TOKEN": "fm2_wrong"},
+        {"CI_SPRITE": "another-box", "SPRITES_TOKEN": _TOKEN},
+    ],
+)
+def test_a_sprite_that_refuses_is_absent_and_says_so(sprite_api: _SpriteApi, settings: dict[str, str]) -> None:
+    asked = _asked(sprite_api.url, **settings)
+    assert (asked.returncode, asked.stdout) == (0, "absent\n")
+    assert "::warning" in asked.stderr and "did not answer" in asked.stderr
+    assert len(sprite_api.asked) == 1
+
+
+def test_a_sprite_nothing_listens_for_is_absent_and_says_so(sprite_api: _SpriteApi) -> None:
+    url = sprite_api.url
+    sprite_api.close()
+    asked = _asked(url, CI_SPRITE=_SPRITE, SPRITES_TOKEN=_TOKEN)
+    assert (asked.returncode, asked.stdout) == (0, "absent\n")
+    assert "::warning" in asked.stderr
+
+
+@pytest.mark.parametrize("settings", [{}, {"CI_SPRITE": _SPRITE}, {"SPRITES_TOKEN": _TOKEN}])
+def test_a_repository_without_both_settings_never_asks(sprite_api: _SpriteApi, settings: dict[str, str]) -> None:
+    asked = _asked(sprite_api.url, **settings)
+    assert (asked.returncode, asked.stdout, asked.stderr) == (0, "absent\n", "")
+    assert sprite_api.asked == []
+
+
+def test_the_token_is_not_in_what_the_call_prints(sprite_api: _SpriteApi) -> None:
+    for settings in ({"SPRITES_TOKEN": _TOKEN}, {"SPRITES_TOKEN": "fm2_wrong"}):
+        asked = _asked(sprite_api.url, CI_SPRITE=_SPRITE, **settings)
+        assert settings["SPRITES_TOKEN"] not in asked.stdout + asked.stderr
 
 
 # The workflow's wiring around the pick. A parse cannot show GitHub

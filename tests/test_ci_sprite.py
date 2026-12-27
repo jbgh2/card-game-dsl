@@ -32,7 +32,10 @@ held by:    a Pin (this module). The driver and the agent are two processes
 does not prove:  that the Sprite's API behaves as the stand-in does. The
             stand-in implements the three calls the driver makes from the
             API's own reference (`ssh docs@sprites.dev`): the write, the
-            exec with its event stream, and their HTTP errors. The token's
+            exec with its event stream, and their HTTP errors. It refuses a
+            request that names no API version, where docs.fly.io/sprites/api
+            says the older API answers one; what the Sprite's API does with
+            such a request is not shown here. The token's
             scope, the ten-minute exec bound and the keep-awake hold exist
             only on the Sprite and are shown by a gate run there. Nor that
             GitHub evaluates the job's `shell:` expression as written: the
@@ -45,7 +48,9 @@ red under:  `test_a_step_fails_as_its_script_fails` fails if the driver
             out a held claim; `test_a_job_that_lost_the_sprite_fails` fails
             if `poll` stops reporting the owner;
             `test_the_token_never_reaches_the_sprite` fails if `travels`
-            lets the token through.
+            lets the token through;
+            `test_every_request_names_the_api_version` fails if `_call`
+            drops the version header.
 """
 
 from __future__ import annotations
@@ -70,6 +75,8 @@ _REPO = pathlib.Path(__file__).resolve().parent.parent
 _DRIVER = _REPO / "tools" / "ci_sprite.py"
 _WORKFLOW = _REPO / ".github" / "workflows" / "ci.yml"
 _TOKEN = "fm2_the-token-under-test"
+# The API version the stand-in is written from. Without it the API answers as its older version.
+_VERSION = "2026-12-01"
 _NAME = "gate-box"
 
 
@@ -81,6 +88,7 @@ class _Sprite:
         self.root = home / "gate"
         self.refuse: list[int] = []
         self.calls: list[str] = []
+        self.versions: list[str | None] = []
         self.env: dict[str, str] = {}
         bin_dir = home / "bin"
         bin_dir.mkdir(parents=True)
@@ -104,6 +112,9 @@ class _Sprite:
                 outer.calls.append(f"{method} {url.path}")
                 if self.headers.get("Authorization") != f"Bearer {_TOKEN}":
                     return self._answer(401, b'{"error":{"code":"unauthorized","message":"bad token"}}')
+                outer.versions.append(self.headers.get("Sprites-Api-Version"))
+                if outer.versions[-1] != _VERSION:
+                    return self._answer(400, b'{"error":{"code":"not_this_api","message":"no version named"}}')
                 if outer.refuse:
                     return self._answer(outer.refuse.pop(0), b'{"error":"try later"}')
                 prefix = f"/v1/sprites/{_NAME}"
@@ -557,6 +568,22 @@ def test_a_root_outside_the_sprites_disk_is_refused_by_the_stand_in(world: _Worl
     assert ran.returncode == 1
     assert "HTTP 400" in ran.stdout
     assert not (tmp_path / "elsewhere").exists()
+
+
+def test_every_request_names_the_api_version(world: _World) -> None:
+    """Red under: `_call` sending no `Sprites-Api-Version`, which the stand-in refuses as the older API."""
+    job = world.entered()
+    assert job.step("echo here\n").returncode == 0
+    assert job.drive("leave").returncode == 0
+    assert set(world.sprite.versions) == {_VERSION}
+    assert {call.split()[0] for call in world.sprite.calls} == {"PUT", "POST"}
+
+
+def test_the_router_and_the_driver_name_one_api_version() -> None:
+    router = (_REPO / "tools" / "ci-route.sh").read_text()
+    named = [line.partition("=")[2] for line in router.splitlines() if line.startswith("SPRITES_API_VERSION=")]
+    assert named == [_VERSION]
+    assert _driver_module().API_VERSION == _VERSION
 
 
 def test_a_verb_sent_twice_does_its_work_once(world: _World) -> None:

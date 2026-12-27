@@ -66,6 +66,9 @@ from collections.abc import Iterator, Mapping
 from typing import Any, NoReturn
 
 API = os.environ.get("CI_SPRITE_API", "https://api.sprites.dev/v1")
+# The version every request names. The API answers a request that names none as
+# its older version, whose answers have another shape.
+API_VERSION = "2026-12-01"
 ROOT = os.environ.get("CI_SPRITE_ROOT", "/home/sprite/gate")
 POLL_SECONDS = float(os.environ.get("CI_SPRITE_POLL_SECONDS", "5"))
 PATIENCE_SECONDS = float(os.environ.get("CI_SPRITE_PATIENCE_SECONDS", "180"))
@@ -133,6 +136,7 @@ def _call(method: str, path: str, body: bytes, content_type: str, timeout: float
     url = f"{API}/sprites/{urllib.parse.quote(_need('CI_SPRITE'), safe='')}{path}"
     request = urllib.request.Request(url, data=body, method=method, headers={
         "Authorization": f"Bearer {_need('SPRITES_TOKEN')}",
+        "Sprites-Api-Version": API_VERSION,
         "Content-Type": content_type,
     })
     try:
