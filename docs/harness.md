@@ -645,15 +645,28 @@ that name: the table's third name, after Hoyle and Foster.
 
 Two standing facts bind the harness, and one authority stays put:
 
-- The merge gate's `check` job has two lanes, and the workflow's `route`
+- The merge gate's `check` job has three lanes, and the workflow's `route`
   job picks one per run (`tools/ci-route.sh`): the self-hosted pool on the
-  operator's laptop when the pool is awake and will finish the job first,
-  a GitHub-hosted macOS runner when the pool is asleep or full. A closed
+  operator's laptop when the pool is awake with no gate job of its own,
+  and otherwise the lane where the job finishes first, a tie going to the
+  pool and then the Sprite (ADR-0028). The hosted lane is the last of the
+  three: a GitHub-hosted macOS runner when the pool is asleep or full and
+  the Sprite is absent or would finish later. A closed
   lid slows the gate and does not stop it (ADR-0022). A `route` job that
   fails fails `check` with it. The repository
-  variable `CI_ROUTE` forces a lane (`laptop` or `hosted`), and setting it
-  is the operator's. The Standing Roles' scheduled runs still need the
-  laptop awake.
+  variable `CI_ROUTE` forces a lane (`laptop`, `sprite` or `hosted`), and
+  setting it is the operator's. The Standing Roles' scheduled runs still
+  need the laptop awake.
+- The Sprite is a rented Linux machine that sleeps when idle and bills
+  while awake. On its lane the `check` job sits on a hosted Linux runner
+  and every `run:` step of the workflow executes on the Sprite
+  (`tools/ci_sprite.py`), so each lane runs the one list of steps the
+  workflow writes, and a green means the same on all three. One gate job
+  holds the Sprite at a time. A Sprite that cannot be reached fails the
+  job and says the failure is no verdict on the change. The lane exists
+  while the repository variable `CI_SPRITE` names a Sprite and the secret
+  `SPRITES_TOKEN` holds a token for it; both, and the Sprite's spend
+  limit, are the operator's.
 - A runner that keeps its disk records each green of `check` under a key
   made of the tree's hash, the interpreter, the installed distributions and
   the platform. A later job there that meets a record under its own key
@@ -662,7 +675,7 @@ Two standing facts bind the harness, and one authority stays put:
   gate already passed does not hold the pool for a second run. A record
   stands for the days the script's `MAX_AGE_DAYS` names, a re-run of a job
   always runs the checks, and a hosted runner, which keeps nothing, always
-  runs them. The repository variable `CI_REUSE` set to `off` runs the
+  runs them. The pool and the Sprite each keep their own records. The repository variable `CI_REUSE` set to `off` runs the
   checks on every job, and setting it is the operator's.
 - The repo is public with a self-hosted runner: **workflow runs from
   forks are never approved** — not by an agent, not on request, not for a

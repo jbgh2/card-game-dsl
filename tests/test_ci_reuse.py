@@ -449,19 +449,21 @@ def test_the_lookup_sits_between_the_environment_and_the_checks() -> None:
     assert _index(steps, 'python -c "import pyspiel"') < lookup < _index(steps, "mypy")
 
 
-def test_the_record_is_the_last_step_and_follows_only_a_run_that_passed() -> None:
+def test_the_record_follows_every_check_and_only_a_run_that_passed() -> None:
     steps = _check_steps()
     record = _index(steps, "tools/ci-reuse.sh record")
-    assert record == len(steps) - 1
+    assert record > max(_index(steps, run) for run in _CHECK_RUNS)
+    # Nothing follows it but the Sprite's release, which runs whatever happened.
+    assert [str(s["run"]) for s in steps[record + 1:]] == ["python3 tools/ci_sprite.py leave"]
     assert steps[record]["if"] == "steps.reuse.outputs.verdict == 'run'"
     env = steps[record]["env"]
     assert isinstance(env, dict)
     assert env["CI_REUSE_KEY"] == "${{ steps.reuse.outputs.key }}"
 
 
-def test_only_the_laptop_lane_names_a_store() -> None:
+def test_only_the_lanes_that_keep_a_disk_name_a_store() -> None:
     steps = _check_steps()
     naming = [s for s in steps if "CI_REUSE_STORE" in json.dumps(s)]
     assert len(naming) == 1
-    assert naming[0]["if"] == "needs.route.outputs.lane == 'laptop'"
+    assert naming[0]["if"] == "needs.route.outputs.lane == 'laptop' || needs.route.outputs.lane == 'sprite'"
     assert "$RUNNER_TOOL_CACHE/cardlang-gate-greens" in str(naming[0]["run"])

@@ -629,7 +629,9 @@ _IMPORT_STEP = re.compile(r'python -c "import ([A-Za-z_][A-Za-z0-9_.]*)"')
 # A local run is the gate's `laptop` lane: the operator's machine, where the
 # self-hosted pool runs (docs/harness.md, "The physical layer").
 LOCAL_LANE = "laptop"
-_LANE_IF = re.compile(r"needs\.route\.outputs\.lane == '([A-Za-z0-9_-]+)'")
+_LANE = r"needs\.route\.outputs\.lane == '([A-Za-z0-9_-]+)'"
+# A lane's step, and a lane's step that runs whatever happened before it.
+_LANE_IF = re.compile(rf"{_LANE}|\$\{{\{{ always\(\) && {_LANE} \}}\}}")
 _LANE_EXPR = re.compile(r"needs\.route\.outputs\.lane == '([A-Za-z0-9_-]+)' && '([^']+)' \|\| '([^']*)'")
 _EXPRESSION = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
 # The gate skips a check when a recorded green stands for the tree
@@ -690,7 +692,8 @@ def read_gate(text: str) -> tuple[tuple[GateStep, ...], tuple[str, ...]]:
     """The check job's steps: those that run a check, and the steps a local run does not repeat.
 
     A step conditioned on another lane (`if: needs.route.outputs.lane ==
-    'hosted'`) is that lane's and is skipped. Of the rest, a `uses:` step or
+    'hosted'`, or the same under `always()`) is that lane's and is skipped.
+    Of the rest, a `uses:` step or
     a multi-line `run: |` block is environment setup, and a single-line
     `run:` is a check that must be one `_gate_step` reads, under no
     condition, the local lane's, or the gate's reuse condition (`_REUSE_IF`).
@@ -727,9 +730,10 @@ def read_gate(text: str) -> tuple[tuple[GateStep, ...], tuple[str, ...]]:
     for item in items:
         name = item.get("name") or item.get("uses") or "an unnamed step"
         run, condition = item.get("run"), item.get("if")
-        lane = _LANE_IF.fullmatch(condition) if condition is not None else None
-        if lane is not None and lane.group(1) != LOCAL_LANE:
-            setup.append(f"`{name}` (the {lane.group(1)} lane's step)")
+        matched = _LANE_IF.fullmatch(condition) if condition is not None else None
+        lane = (matched.group(1) or matched.group(2)) if matched is not None else None
+        if lane is not None and lane != LOCAL_LANE:
+            setup.append(f"`{name}` (the {lane} lane's step)")
         elif run is not None and run.startswith(_REUSE_STEP):
             setup.append(f"`{name}` (the gate's record of its greens, which a local run does not keep)")
         elif run is None or run in ("|", ">"):

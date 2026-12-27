@@ -24,9 +24,10 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Picks the runner for `check` (tools/ci-route.sh; docs/harness.md, "The
-  # physical layer"): the self-hosted pool when it is awake and will finish
-  # the job first, a hosted runner when it is asleep or full.
+  # Picks the lane for `check` (tools/ci-route.sh; docs/harness.md, "The
+  # physical layer"): the self-hosted pool when it is awake and free, and
+  # otherwise whichever of the pool, the Sprite and a hosted runner finishes
+  # the job first.
   route:
     # Drafts don't run: agents can push work-in-progress freely without
     # burning the runner queue. Marking the PR ready (or pushing while
@@ -56,16 +57,21 @@ jobs:
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
-          # `auto` when unset; `laptop` or `hosted` forces the lane.
+          # `auto` when unset; `laptop`, `sprite` or `hosted` forces the lane.
           CI_ROUTE: ${{ vars.CI_ROUTE }}
+          # The Sprite lane exists when the repository names a Sprite and
+          # holds its token; the route asks the Sprite whether it answers.
+          CI_SPRITE: ${{ vars.CI_SPRITE }}
+          SPRITES_TOKEN: ${{ secrets.SPRITES_TOKEN }}
         run: tools/ci-route.sh
 
   # The gate. One job, one name, whichever lane runs it: branch protection
-  # requires `check`. On the self-hosted pool (`cardlang` label) the hardware
-  # is persistent, so the per-run costs a hosted runner pays every time (the
-  # OpenSpiel wheel install, a cold strict-mypy cache) are one-time. The
-  # hosted lane is macOS like the pool, so a green means the same on both:
-  # the same tests run, and none is skipped for its platform.
+  # requires `check`. On the self-hosted pool (`cardlang` label) and on the
+  # Sprite the disk is persistent, so the per-run costs a hosted runner pays
+  # every time (the OpenSpiel wheel install, a cold strict-mypy cache) are
+  # one-time. The pool and the hosted lane are macOS and the Sprite is
+  # Linux; a green means the same on all three: the same steps run the same
+  # tests, and none is skipped for its platform.
   check:
     needs: route
     # Runs whenever `route` ran, a failed `route` included: a job skipped
@@ -73,19 +79,41 @@ jobs:
     # first step fails the gate instead. A draft or a fork skips `route`,
     # and `check` with it.
     if: ${{ !cancelled() && needs.route.result != 'skipped' }}
-    # Only the lane `laptop` reaches the self-hosted pool. Anything that is
-    # not a lane lands on a hosted runner, where the first step fails.
+    # Only the lane `laptop` reaches the self-hosted pool. The Sprite lane's
+    # job sits on a hosted Linux runner and drives the Sprite from there.
+    # Anything that is not a lane lands on a hosted runner too, where the
+    # first step fails.
     runs-on: ${{ needs.route.outputs.lane == 'laptop' && fromJSON('["self-hosted", "cardlang"]') || needs.route.outputs.lane == 'hosted' && 'macos-latest' || 'ubuntu-latest' }}
-    timeout-minutes: ${{ needs.route.outputs.lane == 'laptop' && 60 || 180 }}
+    timeout-minutes: ${{ needs.route.outputs.lane == 'laptop' && 60 || needs.route.outputs.lane == 'sprite' && 90 || 180 }}
+    # On the Sprite lane every `run:` step below executes on the Sprite:
+    # tools/ci_sprite.py is the job's shell there, so each lane runs the one
+    # list of steps this job writes. A step that names its own `shell:` runs
+    # on the runner. The other lanes keep the runner's default shell.
+    defaults:
+      run:
+        shell: ${{ needs.route.outputs.lane == 'sprite' && 'python3 tools/ci_sprite.py step {0}' || 'bash -e {0}' }}
+    env:
+      CI_SPRITE: ${{ vars.CI_SPRITE }}
+      # The driver's alone: tools/ci_sprite.py sends it to the Sprite's API
+      # and never to the Sprite, and no other lane holds it.
+      SPRITES_TOKEN: ${{ needs.route.outputs.lane == 'sprite' && secrets.SPRITES_TOKEN || '' }}
     steps:
       - name: The route picked a lane
-        if: needs.route.result != 'success' || (needs.route.outputs.lane != 'laptop' && needs.route.outputs.lane != 'hosted')
+        if: needs.route.result != 'success' || (needs.route.outputs.lane != 'laptop' && needs.route.outputs.lane != 'sprite' && needs.route.outputs.lane != 'hosted')
+        shell: bash
         run: |
           echo "::error title=check::the route job picked no lane (result: ${{ needs.route.result }}), so the gate did not run"
           exit 1
       - uses: actions/checkout@v4
+      # Waits its turn for the Sprite, then checks out this job's commit at
+      # the Sprite's constant path. The checkout above is the runner's own
+      # copy, which holds the driver.
+      - name: The Sprite takes the job
+        if: needs.route.outputs.lane == 'sprite'
+        shell: bash
+        run: python3 tools/ci_sprite.py enter
       - name: Venv (rebuilt whenever the dependency spec changes)
-        if: needs.route.outputs.lane == 'laptop'
+        if: needs.route.outputs.lane == 'laptop' || needs.route.outputs.lane == 'sprite'
         # Keyed to pyproject.toml by content stamp: any spec change rebuilds
         # the venv from empty, so a package installed under an earlier ref's
         # spec cannot survive into a ref that stopped declaring it — `pip
@@ -96,10 +124,11 @@ jobs:
         # constant workspace path, so it needs no refresh while the spec is
         # unchanged. Lives under the runner's tool cache, which is per
         # runner instance (a second runner on the same box gets its own
-        # venv) and outside the work tree actions/checkout cleans. Both env
-        # values go via runtime $GITHUB_ENV/$GITHUB_PATH rather than
-        # `${{ runner.* }}` job env — the `runner` context does not exist
-        # at job level.
+        # venv) and outside the work tree actions/checkout cleans; on the
+        # Sprite the driver names a directory of the Sprite's disk as that
+        # cache. Both env values go via runtime $GITHUB_ENV/$GITHUB_PATH
+        # rather than `${{ runner.* }}` job env — the `runner` context does
+        # not exist at job level.
         run: |
           VENV="$RUNNER_TOOL_CACHE/cardlang-venv"
           SPEC=$(shasum -a 256 pyproject.toml | awk '{print $1}')
@@ -128,8 +157,9 @@ jobs:
       # "The physical layer"). When the record for this tree stands, the
       # three checks below do not run again, and the step names the run that
       # passed them. `CI_REUSE_STORE` is set only where the disk persists
-      # (the venv step above), so a hosted runner always runs the checks. A
-      # check runs unless this step said `reuse`: no verdict runs them all.
+      # (the venv step above), so a hosted runner always runs the checks,
+      # and the pool and the Sprite each keep their own records. A check
+      # runs unless this step said `reuse`: no verdict runs them all.
       - name: A recorded green stands for this tree
         id: reuse
         env:
@@ -141,7 +171,8 @@ jobs:
         run: mypy
       # `-n 8`, not `auto`, on the pool: its first runner shares its 10 cores
       # with its owner's interactive sessions, so the gate leaves two. A
-      # hosted runner is the job's alone, so it takes every core. Selection
+      # hosted runner or the Sprite is the job's alone, so it takes every
+      # core. Selection
       # and evidence are unchanged by `-n` — counts are byte-identical to a
       # serial run and the partition-coverage record is executor-invariant
       # (tests/test_partition_record_modes.py pins it). The canary below
@@ -166,11 +197,18 @@ jobs:
         env:
           CI_REUSE_KEY: ${{ steps.reuse.outputs.key }}
         run: tools/ci-reuse.sh record
+      # Whatever happened above, a cancelled job included: this job's
+      # processes on the Sprite stop and the next job may take it.
+      - name: The Sprite is released
+        if: ${{ always() && needs.route.outputs.lane == 'sprite' }}
+        shell: bash
+        run: python3 tools/ci_sprite.py leave
 
-  # The weekly hosted-Linux run. It keeps the suite honest on a second
-  # platform: the gate runs on macOS on either lane, whose default
-  # filesystem is case-insensitive, so a filename-case mismatch would pass
-  # the gate and break Linux.
+  # The weekly hosted-Linux run, in the bare serial form. It keeps the
+  # suite honest on Linux whichever lanes the week's gate jobs took: the
+  # pool and the hosted lane are macOS, whose default filesystem is
+  # case-insensitive, so a filename-case mismatch would pass them and
+  # break Linux.
   canary:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
