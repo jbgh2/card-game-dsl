@@ -19,7 +19,8 @@ domain:     the step's own outcome {passes, fails, killed} x what it writes
             {output, summary, environment, path, nothing}; the claim {free,
             held and fresh, held and stale, lost mid-step}; the Sprite's
             answers {in form, refused once, refused for good, unauthorized,
-            process gone}; the checkout {a commit that exists, one that does
+            process gone}; who made a folder {a command, a file write};
+            the checkout {a commit that exists, one that does
             not, a tree left dirty}; the variables a step is given {the
             run's identity, the gate's settings, the driver's settings, the
             token, anything else}.
@@ -32,7 +33,11 @@ held by:    a Pin (this module). The driver and the agent are two processes
 does not prove:  that the Sprite's API behaves as the stand-in does. The
             stand-in implements the three calls the driver makes from the
             API's own reference (`ssh docs@sprites.dev`): the write, the
-            exec with its event stream, and their HTTP errors. It refuses a
+            exec with its event stream, and their HTTP errors. The API
+            writes as root and runs commands as the Sprite's user; on one
+            machine with one user the stand-in models that by mode bits (a
+            folder a write made takes no new file, a written file takes no
+            change), which a test run as root would not feel. It refuses a
             request that names no API version, where docs.fly.io/sprites/api
             says the older API answers one; what the Sprite's API does with
             such a request is not shown here. The token's
@@ -50,7 +55,11 @@ red under:  `test_a_step_fails_as_its_script_fails` fails if the driver
             `test_the_token_never_reaches_the_sprite` fails if `travels`
             lets the token through;
             `test_every_request_names_the_api_version` fails if `_call`
-            drops the version header.
+            drops the version header;
+            `test_no_folder_on_the_sprite_is_made_by_a_file_write` fails if
+            `enter` writes before it makes the job's folders, and with the
+            folders left to the write every step fails as it did on the
+            Sprite (run 52180730595, 2026-12-27).
 """
 
 from __future__ import annotations
@@ -89,6 +98,7 @@ class _Sprite:
         self.refuse: list[int] = []
         self.calls: list[str] = []
         self.versions: list[str | None] = []
+        self.writes: list[dict[str, list[str]]] = []
         self.env: dict[str, str] = {}
         bin_dir = home / "bin"
         bin_dir.mkdir(parents=True)
@@ -124,9 +134,10 @@ class _Sprite:
                     target = os.path.realpath(urllib.parse.parse_qs(url.query)["path"][0])
                     if not target.startswith(inside):
                         return self._answer(400, b'{"error":{"code":"invalid_path"}}')
-                    os.makedirs(os.path.dirname(target), exist_ok=True)
-                    with open(target, "wb") as handle:
-                        handle.write(body)
+                    query = urllib.parse.parse_qs(url.query)
+                    outer.writes.append(query)
+                    if not outer.wrote(target, body, query.get("mkdirParents", ["true"])[0] != "false"):
+                        return self._answer(400, b'{"error":{"code":"no_such_directory"}}')
                     return self._answer(200, json.dumps({"path": target, "size": len(body)}).encode())
                 if method == "POST" and url.path == f"{prefix}/exec":
                     return self._answer(200, outer.exec(json.loads(body)))
@@ -141,6 +152,31 @@ class _Sprite:
         self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.api = f"http://127.0.0.1:{self._server.server_address[1]}/v1"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def wrote(self, target: str, body: bytes, makes_folders: bool) -> bool:
+        """One fs/write. The API writes as root and a command runs as the Sprite's user.
+
+        This machine has one user, so what root owns is modelled by its
+        consequence: a folder the write makes is one no command can write
+        in, and a file it writes is one no command can change.
+        """
+        missing = []
+        folder = os.path.dirname(target)
+        while not os.path.isdir(folder):
+            missing.append(folder)
+            folder = os.path.dirname(folder)
+        if missing and not makes_folders:
+            return False
+        for made in reversed(missing):
+            os.mkdir(made)
+        if os.path.lexists(target):
+            os.unlink(target)
+        with open(target, "wb") as handle:
+            handle.write(body)
+        os.chmod(target, 0o444)
+        for made in missing:
+            os.chmod(made, 0o555)
+        return True
 
     def exec(self, request: dict[str, Any]) -> bytes:
         env = {"PATH": self._path, "HOME": str(self.home), **self.env}
@@ -567,7 +603,30 @@ def test_a_root_outside_the_sprites_disk_is_refused_by_the_stand_in(world: _Worl
     ran = job.drive("enter", env={"CI_SPRITE_ROOT": str(tmp_path / "elsewhere")})
     assert ran.returncode == 1
     assert "HTTP 400" in ran.stdout
-    assert not (tmp_path / "elsewhere").exists()
+    assert not [path for path in (tmp_path / "elsewhere").rglob("*") if path.is_file()]
+
+
+def test_no_folder_on_the_sprite_is_made_by_a_file_write(world: _World) -> None:
+    """Red under: `enter` writing before `_folder`, or `_put` leaving the API free to make folders."""
+    job = world.entered()
+    assert job.step("echo here > made-by-the-step\n").returncode == 0
+    assert len(world.sprite.writes) == 3
+    assert all(write.get("mkdirParents") == ["false"] for write in world.sprite.writes)
+
+
+def test_the_jobs_folder_is_gone_when_the_job_leaves(world: _World) -> None:
+    job = world.entered()
+    assert job.step("true\n").returncode == 0
+    folder = world.sprite.root / "jobs" / job.job
+    assert {"ci_sprite.py", "steps"} <= {path.name for path in folder.iterdir()}
+    assert job.drive("leave").returncode == 0
+    assert not folder.exists()
+
+
+def test_a_step_on_a_sprite_never_entered_fails(world: _World) -> None:
+    ran = world.job().step("true\n")
+    assert ran.returncode == 1
+    assert "HTTP 400" in ran.stdout
 
 
 def test_every_request_names_the_api_version(world: _World) -> None:

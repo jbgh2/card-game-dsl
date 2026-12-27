@@ -167,7 +167,12 @@ def _patiently(what: str, attempt: Any) -> Any:
 
 
 def _put(path: str, data: bytes) -> None:
-    query = urllib.parse.urlencode({"path": path})
+    """Writes one file into a folder `_folder` made.
+
+    The API writes as root and a command runs as the Sprite's user, so a
+    folder the write made would be one the agent cannot write in or remove.
+    """
+    query = urllib.parse.urlencode({"path": path, "mkdirParents": "false"})
     _patiently(f"writing {path}", lambda: _call(
         "PUT", f"/fs/write?{query}", data, "application/octet-stream", 60))
 
@@ -201,6 +206,17 @@ def _exec(words: list[str], timeout: float) -> tuple[int, str, str]:
     return done["exit_status"], str(done.get("stdout", "")), str(done.get("stderr", ""))
 
 
+def _folder(path: str) -> None:
+    """Makes a folder on the Sprite as the user the agent runs as."""
+
+    def once() -> None:
+        status, out, err = _exec(["mkdir", "-p", path], 30)
+        if status != 0:
+            raise Refused((err or out).strip() or f"`mkdir -p {path}` exited {status}")
+
+    _patiently(f"making {path}", once)
+
+
 def _agent(job: str, verb: str, *args: str, timeout: float = 60) -> dict[str, Any]:
     """One agent verb on the Sprite. Every verb may be sent twice."""
     words = ["python3", f"{ROOT}/jobs/{job}/ci_sprite.py", "agent", verb, *args]
@@ -225,6 +241,7 @@ def enter() -> int:
     job = _job()
     sha = _need("GITHUB_SHA")
     url = f"{_need('GITHUB_SERVER_URL')}/{_need('GITHUB_REPOSITORY')}"
+    _folder(f"{ROOT}/jobs/{job}/steps")
     _put(f"{ROOT}/jobs/{job}/ci_sprite.py", pathlib.Path(__file__).read_bytes())
     behind = None
     while True:
