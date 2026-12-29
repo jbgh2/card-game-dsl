@@ -66,14 +66,20 @@ DEFECT_KINDS: tuple[DefectKind, ...] = get_args(DefectKind)
 REVIEW_STATES: tuple[ReviewState, ...] = get_args(ReviewState)
 
 _REVERT_COMMIT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
-_REVERT_PR_RE = re.compile(r"\bReverts\s+(?:[\w.-]+/[\w.-]+)?#(\d+)\b")
-_CITED_PR_RE = re.compile(r"(?<![\w/])#(\d+)\b")
 _CITED_SHA_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
-_FIX_RE = re.compile(
-    r"\b(?:fix(?:es|ed)?|repairs?|regress\w*\s+(?:from|in|by)|introduced\s+(?:by|in)|follow[- ]up\s+(?:to|on))"
-    r"\s+(?:PR\s+)?#(\d+)\b",
-    re.IGNORECASE,
-)
+_FIX_VERBS = r"\b(?:fix(?:es|ed)?|repairs?|regress\w*\s+(?:from|in|by)|introduced\s+(?:by|in)|follow[- ]up\s+(?:to|on))"
+
+
+def _citing(repo: str) -> dict[DefectKind, re.Pattern[str]]:
+    """Each citing pattern over the one spelling set of a pull request of
+    `repo`: `#N`, `owner/name#N`, and its pull or issue URL."""
+    name = re.escape(repo)
+    number = rf"(?:(?<![\w/.-])(?:{name})?#|https://github\.com/{name}/(?:pull|issues)/)(\d+)\b"
+    return {
+        "reverted": re.compile(r"\bReverts\s+" + number),
+        "bug-cited": re.compile(number),
+        "fix-cited": re.compile(_FIX_VERBS + r"\s+(?:PR\s+)?" + number, re.IGNORECASE),
+    }
 
 
 class ReportError(Exception):
@@ -185,12 +191,17 @@ def assignments(history: Sequence[tuple[str, Optional[Sequence[Row]]]], rows: Se
 
 
 def defects(
-    merges: Sequence[Merge], commits: Sequence[Commit], prs: Sequence[PullRequest], bugs: Sequence[Issue]
+    merges: Sequence[Merge],
+    commits: Sequence[Commit],
+    prs: Sequence[PullRequest],
+    bugs: Sequence[Issue],
+    repo: str = REPO,
 ) -> dict[DefectKind, dict[int, tuple[str, ...]]]:
     """Each defect candidate, keyed by the merged pull request it is charged to."""
     by_sha = {m.sha: m for m in merges}
     by_pr = {m.pr: m for m in merges}
     found: dict[DefectKind, dict[int, list[str]]] = {kind: {} for kind in DEFECT_KINDS}
+    citing = _citing(repo)
 
     def charge(kind: DefectKind, merge: Merge, evidence: str) -> None:
         cited = found[kind].setdefault(merge.pr, [])
@@ -201,15 +212,15 @@ def defects(
         for sha in _REVERT_COMMIT_RE.findall(commit.body):
             if sha in by_sha:
                 charge("reverted", by_sha[sha], commit.sha[:12])
-    citing: tuple[tuple[DefectKind, re.Pattern[str]], ...] = (("reverted", _REVERT_PR_RE), ("fix-cited", _FIX_RE))
+    by_body: tuple[DefectKind, ...] = ("reverted", "fix-cited")
     for pr in prs:
-        for kind, pattern in citing:
-            for number in pattern.findall(pr.body):
+        for kind in by_body:
+            for number in citing[kind].findall(pr.body):
                 target = by_pr.get(int(number))
                 if target is not None and pr.merged_at > target.merged_at:
                     charge(kind, target, f"#{pr.number}")
     for bug in bugs:
-        cited = {by_pr[int(n)] for n in _CITED_PR_RE.findall(bug.body) if int(n) in by_pr}
+        cited = {by_pr[int(n)] for n in citing["bug-cited"].findall(bug.body) if int(n) in by_pr}
         for token in _CITED_SHA_RE.findall(bug.body):
             cited.update(m for m in merges if m.sha.startswith(token))
         for target in sorted(cited, key=lambda m: m.pr):
@@ -219,26 +230,22 @@ def defects(
 
 
 def review_state(head: str, comments: Sequence[Mapping[str, Any]]) -> ReviewState:
-    """Whether a review on record (a Review Record, or the Codex review state)
-    read the head that was merged, an older head only, or nothing."""
+    """Whether a review on record read the head that was merged, an older head
+    only, or nothing. Review Records are read as `tools/review_record.py`
+    parses them, and the Codex review state is read by its reader there, so a
+    review the merge gate would not read at the head is not one here."""
     heads: set[str] = set()
     for comment in comments:
         body = str(comment.get("body") or "")
-        user = comment.get("user") or {}
         match = rr._RECORD_RE.match(body)
         if match and comment.get("author_association") in rr.TRUSTED_ASSOCIATIONS:
             try:
                 heads.add(rr.parse_record(match.group(1), int(comment.get("id") or 0)).head)
             except rr.Unreadable:
                 pass
-        codex = rr._CODEX_RE.search(body)
-        if codex and user.get("login") == rr.CODEX_LOGIN and user.get("type") == "Bot":
-            try:
-                sha = json.loads(codex.group(1))["code_review"]["commit_sha"]
-            except (json.JSONDecodeError, KeyError, TypeError):
-                sha = None
-            if isinstance(sha, str):
-                heads.add(sha)
+    _, _, codex = rr._codex_lines([dict(c) for c in comments], head)
+    if codex is not None:
+        heads.add(codex)
     if head in heads:
         return "merged head"
     return "older head" if heads else "no record"
@@ -407,7 +414,7 @@ def report(ref: str, repo: str) -> str:
         if p.merge_sha in on_main
     ]
     reviews = {p.number: review_state(p.head, comments[p.number]) for p in prs}
-    return render(rows, commits, merges, assigned, defects(merges, commits, prs, bugs), reviews, ref=ref)
+    return render(rows, commits, merges, assigned, defects(merges, commits, prs, bugs, repo), reviews, ref=ref)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

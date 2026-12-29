@@ -51,6 +51,7 @@ import subprocess
 import pytest
 
 from tools import lane_evidence as le
+from tools import review_record
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -225,3 +226,43 @@ def test_lane_of_rows_is_unchanged_by_the_pathless_rows() -> None:
 def test_a_file_takes_its_strictest_row_only() -> None:
     rows = le.parse_rows("A\tsrc/**\tGrammar\nB\tsrc/*.py\tEngine\nC\tsrc/*.py\tSofter")
     assert le.held_rows(["src/a.py"], rows) == le.Held(True, frozenset())
+
+
+@pytest.mark.parametrize(
+    ("status", "state"),
+    [("completed", "merged head"), ("in_progress", "no record"), ("failed", "no record")],
+)
+def test_a_codex_review_counts_only_once_completed(status: str, state: str) -> None:
+    head = "a" * 40
+    marker = json.dumps({"code_review": {"commit_sha": head, "status": status, "has_unresolved_findings": False}})
+    comment = {
+        "id": 1,
+        "updated_at": "2026-01-01",
+        "user": {"login": review_record.CODEX_LOGIN, "type": "Bot"},
+        "body": "<!-- codex-review-state:v1 " + marker + " -->",
+    }
+    assert le.review_state(head, [comment]) == state
+
+
+@pytest.mark.parametrize(
+    ("text", "cited"),
+    [
+        ("#10", True),
+        (le.REPO + "#10", True),
+        ("https://github.com/" + le.REPO + "/pull/10", True),
+        ("https://github.com/" + le.REPO + "/issues/10", True),
+        ("other/repo#10", False),
+        ("https://github.com/other/repo/pull/10", False),
+        ("x" + le.REPO + "#10", False),
+        ("#100", False),
+        ("https://github.com/" + le.REPO + "/pull/100", False),
+    ],
+)
+def test_every_citing_pattern_reads_the_same_spellings_of_a_pull_request(text: str, cited: bool) -> None:
+    merges = [le.Merge(_sha("m1"), 10, "2026-01-02", ("engine/a.py",))]
+    later = [
+        le.PullRequest(11, _sha("m2"), "h11", "2026-01-05", "Fixes " + text),
+        le.PullRequest(12, _sha("m3"), "h12", "2026-01-06", "Reverts " + text),
+    ]
+    got = le.defects(merges, [], later, [le.Issue(20, "2026-01-03", "seen after " + text)])
+    assert {kind: bool(charged) for kind, charged in got.items()} == dict.fromkeys(le.DEFECT_KINDS, cited)
