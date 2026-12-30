@@ -124,6 +124,33 @@ varying number of turns, diverged on `choices` at p = 4.3e-13 with 100
 playouts a side, and on `choice_bits` agrees at 100 (p = 0.0082) and
 diverges at 200 (p = 9.7e-05) and 400 (p = 3.8e-07).
 
+**Amended 2026-12-30, after the first run and before the second.** Three
+things differ from the design as amended on 2026-12-11.
+
+1. **400 playouts a side.** The real-game check compares 400
+   uniform-random playouts per file where it compared 100 (issue #1159,
+   the operator's ruling of 2026-12-30). At 100 a side a two-way choice
+   removed beside a sixteen-way one agrees; at 400 it is refuted. The
+   calibration below is taken again at 400 a side. The facts timeout stays
+   900 seconds: a file that does not answer within it is recorded
+   `does_not_play`, and the slowest green file of the first run answers in
+   228 seconds at 400 playouts (measured 2026-12-30 at `7ac4a86a`; the
+   first run recorded that file as timed out at 900 seconds over 100
+   playouts, at `ff92fffa`). The first run's corpus-game drafts compared
+   again at 400 a side on 2026-12-30, seeds 0..399 on each side: both
+   `claude-opus-5` Hearts files agree (`choice_bits` p = 0.00091,
+   `known_at_choice` 0.022), and that slowest file diverges on every
+   playout fact (p = 2.7e-177).
+2. **A longer guide.** `docs/authoring.md`, a reference, gained two
+   passages and two example games (issue #1149), neither example a
+   held-out game. The reference set is the same list of files. The static
+   part of the prompt is 104,500 characters where it was 99,008.
+3. **The gate's environment.** The run uses the environment
+   `requirements.txt` locks at the run's commit (ADR-0029), which gives the
+   `anthropic` SDK at 2.19.0. The first run's record names no SDK version;
+   the environment it ran in held 0.120.0 when read on 2026-12-16. No
+   request has been sent under 2.19.0 at the time of writing.
+
 ## Design
 
 | | |
@@ -137,7 +164,7 @@ diverges at 200 (p = 9.7e-05) and 400 (p = 3.8e-07).
 | a declined reply | ends its attempt, as `declined`; no further request is sent in that attempt |
 | decline limit | the run stops once 2 attempts have ended declined (`decline_limit`); the limit counts across the run, and the run takes games, then models, then attempts in that order, so two declined attempts on the first model end the run before the second model is called |
 | checker | `python -m cardlang check game.cardlang`, text form, this checkout |
-| real-game check | 100 uniform-random playouts per file (`author_facts.py`) |
+| real-game check | 400 uniform-random playouts per file (`author_facts.py`) |
 | ceiling | `max_cost_usd: 40` over the results tree's spend log in a rolling 24 hours (`window: 24h`), with token backstops |
 
 **Games.** The set is derived from the tree, never labelled
@@ -181,7 +208,8 @@ also hold (shared idioms, not leaks): `hearts` 4 of 121, `go-fish` 2 of 84,
 `oh-hell` 14 of 104, most of them shared with `spades`. The static part of
 the prompt is the first block of the first user turn,
 `len(author_prompt._references_block(task_text(8), references))` over the
-references above; measured 2026-11-16 at `5d618f2b`, 99,008 characters. The pin reads
+references above; measured 2026-11-16 at `5d618f2b`, 99,008 characters,
+and 2026-12-30 at `7ac4a86a`, 104,500 characters. The pin reads
 first-round prompts; a later round adds the model's own replies and the
 checker's words, unscrubbed, as a designer at a terminal gets them.
 
@@ -234,7 +262,7 @@ Every figure is derived from the recorded rounds by `author_run` and
   `diverges`, `does_not_play`, `rules_read_pending`, `not_comparable`.
   A corpus game's green file is compared with its corpus file on facts that
   survive relabelling (`author_facts.py`): the seat count and Component Set
-  exactly, and, as distributions over 100 seeded uniform-random playouts
+  exactly, and, as distributions over 400 seeded uniform-random playouts
   each, the bits chosen (`choice_bits`: the base-2 log of the product of
   every decision's candidate count), Length Stops, the number of seats
   sharing the win, and what the deciding seat knows at its choices
@@ -268,19 +296,21 @@ Every figure is derived from the recorded rounds by `author_run` and
   performs, meets `max_length`, which counts every pick: where playouts
   reach the bound, the file with more picks stops sooner and the facts
   move; where they do not, that cut or pick changes nothing the facts see.
-  Calibration, measured 2026-12-11: each corpus file against itself under
-  two pairings of seed ranges, 0..99 against 100..199 and 0..99 against
-  1000..1099, 100 playouts a side. Each side is taken by
+  Calibration, measured 2026-12-30 at `7ac4a86a`: each corpus file against
+  itself under two pairings of seed ranges, 0..399 against 400..799 and
+  0..399 against 1000..1399, 400 playouts a side. Each side is taken by
   `python -m experiments.llm_eval.author_facts docs/games/<slug>.cardlang
-  --playouts 100 --seed-start <0, 100 or 1000>` and each pairing compared
+  --playouts 400 --seed-start <0, 400 or 1000>` and each pairing compared
   by `author_facts.compare`. All three agree on every fact in both
   pairings. Each game's smallest p-value, against a per-fact level of
-  0.00025: `go-fish` 0.344 and 0.047 (`choice_bits` both), `oh-hell` 0.556
-  (`known_at_choice`) and 0.443 (`choice_bits`), `hearts` 0.556
-  (`choice_bits`) and 0.894 (`known_at_choice`). On an Apple M5 (Mac17,4,
-  10 cores) on 2026-12-11, at load averages near 2, `hearts`' 100 playouts
-  took 7.8 to 7.9 seconds a side; the time varies with the machine and its
-  load, and the facts timeout is 900 seconds.
+  0.00025: `go-fish` 0.456 and 0.900 (`choice_bits` both), `oh-hell` 0.569
+  and 0.235 (`choice_bits` both), `hearts` 0.042 (`known_at_choice`) and
+  0.148 (`choice_bits`). On an Apple M5 (Mac17,4, 10 cores) on 2026-12-30,
+  at load averages between 4 and 8, `hearts`' 400 playouts took 31.4
+  seconds taken alone, and the slowest green file of the first run
+  (`hearts`, `claude-sonnet-5`, attempt 0, which stops at its `max_length`
+  on every playout) took 228 seconds for its 400; the time varies with the
+  machine and its load, and the facts timeout is 900 seconds.
 
 ## What counts as a finding to file against epic #1043
 
@@ -354,9 +384,13 @@ stops as a partial N rather than spending toward the bound.
   compared, never the returns), and an information structure that differs
   only in what a seat may infer rather than in what it is shown, all pass it
   unseen. So can a removed decision of few candidates beside wide ones: it
-  moves the bits chosen by its share alone, and at 100 playouts a side such
-  a file can pass; more playouts recover it. `agrees_on_facts_compared` is
-  not "is the real game".
+  moves the bits chosen by its share alone, and the playouts a side bound
+  the share the check resolves. At 400 a side a two-way choice removed
+  beside a sixteen-way one is refuted, and the first run's two
+  `claude-opus-5` Hearts files, which do not force the two of clubs lead,
+  still agree (`choice_bits` p = 0.00091 against a level of 0.00025,
+  issue #1159). `agrees_on_facts_compared` is not "is
+  the real game".
 - **The candidates.** Their real-game question is a rules read, not a
   measurement.
 - **Whether a refusal names the fix.** `stands` says the model's edit did
