@@ -55,7 +55,8 @@ Assumes:      three path classes are rows of docs/harness.md "The Merge
               rigs) and the rulings row (the ADR pins). The other classes
               are this module's own, each one regex or prefix: `.py`/`.pyi`
               files, the trees `cardlang/`, `tests/` and `tools/`,
-              `pyproject.toml`, a game (`docs/games/<stem>.cardlang` and its
+              `pyproject.toml` and `requirements.txt` (the dependency spec),
+              a game (`docs/games/<stem>.cardlang` and its
               twin `.md`), a family library, a proof module and a test
               module. The goldens rule follows CLAUDE.md's path class (any
               change under `docs/games/`), so `docs/games/_candidates.md`
@@ -216,6 +217,11 @@ def _affected_names(changes: Sequence[Change], tree: Tree) -> dict[str, str]:
     return names
 
 
+# What the gate's environment is built from: the declared requirements and
+# the versions locked for them (tools/install-locked.sh).
+_DEPENDENCY_SPEC = ("pyproject.toml", "requirements.txt")
+
+
 def _fires(check: Check, changes: Sequence[Change], tree: Tree) -> tuple[str, ...]:
     """Why `check` fires for this diff; empty when it does not."""
     if check is Check.GATE_IMPORT:
@@ -223,7 +229,7 @@ def _fires(check: Check, changes: Sequence[Change], tree: Tree) -> tuple[str, ..
     if check is Check.TYPECHECK:
         return tuple(
             _typecheck_reason(c.path, tree) for c in changes
-            if _is_python(c.path) or c.path == "pyproject.toml"
+            if _is_python(c.path) or c.path in _DEPENDENCY_SPEC
         )
     if check is Check.LANGUAGE_SUITE:
         return ("the gate runs it on every change",) if changes else ()
@@ -231,7 +237,7 @@ def _fires(check: Check, changes: Sequence[Change], tree: Tree) -> tuple[str, ..
         return tuple(
             c.path for c in changes
             if _in_row(c, RIGS_ROW) or _in_row(c, CORPUS_ROW)
-            or c.path.startswith("cardlang/") or c.path == "pyproject.toml"
+            or c.path.startswith("cardlang/") or c.path in _DEPENDENCY_SPEC
         )
     if check is Check.GOLDENS_FULL:
         return tuple(c.path for c in changes if _in_row(c, CORPUS_ROW))
@@ -263,6 +269,8 @@ def _typecheck_reason(path: str, tree: Tree) -> str:
     """Why a path fires the type check, without claiming mypy reads it."""
     if path == "pyproject.toml":
         return "pyproject.toml (mypy's configuration)"
+    if path == "requirements.txt":
+        return "requirements.txt (the versions the gate installs, mypy's among them)"
     if any(path == f or path.startswith(f + "/") for f in tree.mypy_files):
         return path
     return f"{path} (outside mypy's `files`: checked only through a module that imports it)"

@@ -27,7 +27,7 @@ dev = [
     # Exact pin, not a floor: with no `[tool.ruff]` config the enabled rule set
     # IS the version's default, so a range would silently change what the lint
     # means from one install to the next.
-    "ruff==0.16.0",
+    "ruff==0.17.6",
     # The import graph behind `import-linter`. The leak-freeness check asks it
     # whether any chain of imports reaches the engine from a decision; a
     # hand-rolled walk of the same graph collected five resolution defects
@@ -55,8 +55,9 @@ dev = [
 ]
 # The OpenSpiel adapter (cardlang/openspiel). Kept out of `dev` so a local
 # core install stays light; the adapter tests skip when pyspiel is absent.
-# CI installs `.[dev,openspiel]` and fails if pyspiel doesn't import, so the
-# readiness proofs (tests/openspiel_ready/) run on every push — never skip.
+# CI installs both extras from requirements.txt (tools/install-locked.sh) and
+# fails if pyspiel doesn't import, so the readiness proofs
+# (tests/openspiel_ready/) run on every push — never skip.
 openspiel = [
     # 2.0 is the first release whose nine_mens_morris slides onto point 0;
     # pinned by tests/test_oracle_point0.py.

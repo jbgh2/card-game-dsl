@@ -706,7 +706,8 @@ def test_the_sprite_is_taken_before_any_step_runs_there_and_released_whatever_ha
     steps = _check()["steps"]
     names = [_named(step) for step in steps]
     shelled = [n for n, step in zip(names, steps, strict=True) if "run" in step and "shell" not in step]
-    assert names.index("actions/checkout@v4") < names.index("The Sprite takes the job") < names.index(shelled[0])
+    (checkout,) = [n for n in names if n.startswith("actions/checkout@")]
+    assert names.index(checkout) < names.index("The Sprite takes the job") < names.index(shelled[0])
     assert names[-1] == "The Sprite is released"
     release = steps[-1]
     assert release["if"] == "${{ always() && needs.route.outputs.lane == 'sprite' }}"

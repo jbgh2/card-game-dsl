@@ -9,6 +9,11 @@
 # form of the CI step that proves the openspiel extra is installed, and
 # prints `import MODULE: ok`.
 #
+# Before any of the three it asks tools/lock_drift.py whether the
+# interpreter holds the versions requirements.txt locks, and refuses to run
+# when it does not: a green taken under other versions says nothing about
+# the gate.
+#
 # The interpreter, first found wins, named on stderr:
 #   1. the .venv beside the main worktree (`git rev-parse --git-common-dir`),
 #      which every linked worktree shares (the venv-and-worktrees convention);
@@ -44,13 +49,28 @@ else
 fi
 echo "verify.sh: interpreter $py ($why)" >&2
 
-# mypy runs with no PYTHONPATH, as CI runs it: mypy reads a PYTHONPATH
-# entry as installed packages and silences every error in the modules it
-# follows there, `tools/` among them.
-if [ "$tool" = mypy ]; then
-  exec env -u PYTHONPATH "$py" -m mypy "$@"
+# Each tool's environment, built once: the lock check below runs under it
+# too, so what the check reads is what the tool then imports. mypy runs with
+# no PYTHONPATH, as CI runs it: mypy reads a PYTHONPATH entry as installed
+# packages and silences every error in the modules it follows there,
+# `tools/` among them.
+case "$tool" in
+  mypy) run=(env -u PYTHONPATH "$py") ;;
+  pytest) run=(env PYTHONPATH="$PWD" "$py") ;;
+  import) run=("$py") ;;
+esac
+
+# A check runs only under the versions the gate installs (tools/lock_drift.py
+# owns the comparison and the refusal's words). Everything it prints goes to
+# stderr: stdout is the check's alone.
+here=$(cd "$(dirname "$0")" && pwd)
+if ! "${run[@]}" "$here/lock_drift.py" "$here/../requirements.txt" >&2; then
+  echo "verify.sh: refused: $tool did not run" >&2
+  exit 2
 fi
-if [ "$tool" = import ]; then
-  exec "$py" -c "import $1; print('import $1: ok')"
-fi
-PYTHONPATH="$PWD" exec "$py" -m pytest "$@"
+
+case "$tool" in
+  mypy) exec "${run[@]}" -m mypy "$@" ;;
+  pytest) exec "${run[@]}" -m pytest "$@" ;;
+  import) exec "${run[@]}" -c "import $1; print('import $1: ok')" ;;
+esac
