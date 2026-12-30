@@ -9,22 +9,30 @@
 # matching no row is reported unmapped and defaults to Merge Lane B (the
 # table's missing-class rule).
 #
-# Usage: lane-of.sh --range BASE..HEAD   |   lane-of.sh FILE...   |   lane-of.sh --rows
+# Usage: lane-of.sh --range BASE..HEAD | lane-of.sh FILE... | lane-of.sh --rows | lane-of.sh --all-rows [TABLE]
 # Output: one line per file (lane, matched classes or "unmapped->B"),
 # then "lane: X" and "agent-mergeable: yes|no" (yes iff X is C or D).
 # --rows prints the parsed table instead, one "LANE<TAB>GLOB<TAB>CLASS"
 # line per glob, for consumers that need the path classes themselves
-# (tools/check_change.py).
+# (tools/check_change.py). --all-rows prints the same lines and, for each
+# row whose class binds through judgment and has no path, one line whose
+# glob is "—"; TABLE reads the table from that file instead of the tree's
+# docs/harness.md (tools/lane_evidence.py reads the table's history).
 set -euo pipefail
 
 HARNESS="$(cd "$(dirname "$0")/.." && pwd)/docs/harness.md"
 
-usage="usage: lane-of.sh --range BASE..HEAD | lane-of.sh FILE... | lane-of.sh --rows"
+usage="usage: lane-of.sh --range BASE..HEAD | lane-of.sh FILE... | lane-of.sh --rows | lane-of.sh --all-rows [TABLE]"
 files=()
 rows_only=0
+pathless=0
 if [ "${1:-}" = "--rows" ]; then
   [ $# -eq 1 ] || { echo "$usage" >&2; exit 2; }
   rows_only=1
+elif [ "${1:-}" = "--all-rows" ]; then
+  [ $# -le 2 ] || { echo "$usage" >&2; exit 2; }
+  rows_only=1; pathless=1
+  [ $# -eq 2 ] && HARNESS=$2
 elif [ "${1:-}" = "--range" ]; then
   [ $# -eq 2 ] || { echo "$usage" >&2; exit 2; }
   # --no-renames: a rename must contribute BOTH paths (rename detection
@@ -40,13 +48,13 @@ fi
 [ "$rows_only" -eq 1 ] || [ "${#files[@]}" -ge 1 ] || { echo "empty diff — nothing to classify" >&2; exit 2; }
 
 # Parse the lane table: emit "LANE<TAB>GLOB<TAB>CLASS" per glob.
-rows=$(awk -F'|' '
+rows=$(awk -F'|' -v pathless="$pathless" '
   /^\| Change class \| Paths \| Merge Lane \|/ { t = 1; next }
   t && /^\|[- ]+\|/ { next }
   t && /^\|/ {
     cls = $2; paths = $3; lane = $4
     gsub(/`/, "", cls); gsub(/^ +| +$/, "", cls); gsub(/^ +| +$/, "", lane)
-    if (paths ~ /—/) next
+    if (paths ~ /—/) { if (pathless) printf "%s\t—\t%s\n", lane, cls; next }
     n = split(paths, g, ",")
     for (i = 1; i <= n; i++) {
       gsub(/[ `]/, "", g[i])
