@@ -25,8 +25,11 @@ domain:     {index role} x {position the name is written at}. The roles are
             of them), and the Builtins that read a family by name (all of
             them), in game text, a procedure body and a family library's body.
             Every corpus game declaring a family not kept per player (team,
-            position, board cell) is swept with each subscript it writes on one
-            removed in turn. Two whole-family
+            position, board cell) is swept with every subscript it writes on
+            one removed at once, each site refused at its own line and column
+            and nothing else reported; and, for each index such a family is
+            kept by, one site is removed alone while the rest of its family
+            stays subscripted. Two whole-family
             positions keep their own guards and are crossed here for the
             one-diagnostic count only: `to each <family>` and a Trick Order
             row. A Primitive's `reads <family>` names the family whole, not
@@ -39,13 +42,21 @@ registry:   roles: `cardlang.domains.ZONE_INDEX_ROLES`; string slots:
 does not prove:  that every expression position is walked. The guard is one
             walk over every name the resolver classifies as a zone; the grid
             samples the positions in `EXPR_ROWS`, and the corpus sweep
-            covers every position the corpus writes such a family at.
+            covers every position the corpus writes such a family at. Nor
+            that each corpus site is refused whatever its neighbours say:
+            the sweep removes a game's subscripts together, so a refusal
+            that a subscript elsewhere silences is seen only at the sites
+            removed alone, which show the class and not every site.
 """
 
 from __future__ import annotations
 
 import random
 import re
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -504,7 +515,7 @@ def test_trick_order_row_team_family_reports_once() -> None:
     assert diagnostics(_belote_row_reading(f"{filled} is empty")) == []
 
 
-# --- corpus sweep: each subscript on a family not kept per player, removed ---
+# --- corpus sweep: the subscripts on a family not kept per player, removed ---
 
 
 def _swept_families(game: n.Game) -> dict[str, str]:
@@ -516,14 +527,29 @@ def _swept_families(game: n.Game) -> dict[str, str]:
     }
 
 
-def _subscripts_on(name: str) -> list[tuple[int, int, str]]:
-    """(start, end, index) of the bracketed index of every subscript the game
-    writes on a family `_swept_families` names, read off the checked tree."""
+@dataclass(frozen=True, order=True)
+class _Site:
+    """A subscript the game writes on a swept family: where the family's name
+    starts, and the bracketed index after it."""
+
+    name_at: int
+    start: int
+    end: int
+    family: str
+    index: str
+
+
+def _subscripts_on(name: str) -> tuple[_Site, ...]:
+    """Every subscript the game writes on a family `_swept_families` names,
+    read off the checked tree, in text order."""
     game = check_dsl((GAMES / name).read_text(), name)
     swept = _swept_families(game)
-    return sorted(
+    return tuple(sorted(
         {
-            (nd.obj.span.start + len(nd.obj.name), nd.span.end, swept[nd.obj.name])
+            _Site(
+                nd.obj.span.start, nd.obj.span.start + len(nd.obj.name), nd.span.end,
+                nd.obj.name, swept[nd.obj.name],
+            )
             for nd in _walk(game)
             if isinstance(nd, n.Subscript)
             and isinstance(nd.obj, n.NameRef)
@@ -533,44 +559,117 @@ def _subscripts_on(name: str) -> list[tuple[int, int, str]]:
             and nd.obj.span is not None
             and nd.span.source_name == name
         }
-    )
+    ))
 
 
 def _sweeps(path: Path) -> bool:
     return bool(_swept_families(check_dsl(path.read_text(), path.name)))
 
 
-def _corpus_cells() -> list[ParameterSet]:
-    out = []
-    for path in sorted(GAMES.glob("*.cardlang")):
-        if not _sweeps(path):
-            continue
-        text = path.read_text()
-        for start, end, index in _subscripts_on(path.name):
-            line = text.count("\n", 0, start) + 1
-            out.append(pytest.param(
-                path.name, start, end, line, index, id=f"{path.stem}:{line}:{start}"
-            ))
-    return out
+def _corpus() -> list[tuple[str, tuple[_Site, ...]]]:
+    """(game file, the subscripts it writes on a swept family). A game writing
+    none has no entry, which is what the reach test looks for."""
+    return [
+        (path.name, written)
+        for path in sorted(GAMES.glob("*.cardlang"))
+        if _sweeps(path) and (written := _subscripts_on(path.name))
+    ]
 
 
-_CORPUS = _corpus_cells()
+_CORPUS = _corpus()
 
 
 def test_corpus_sweep_reaches_every_game_it_should() -> None:
-    swept = {p.values[0] for p in _CORPUS}
+    """red under: `_subscripts_on` finding nothing in one swept game."""
+    swept = {name for name, _ in _CORPUS}
     declaring = {p.name for p in GAMES.glob("*.cardlang") if _sweeps(p)}
     assert swept == declaring and swept, (swept, declaring)
 
 
-@pytest.mark.parametrize("name,start,end,line,index", _CORPUS)
-def test_corpus_subscript_removed_is_refused(
-    name: str, start: int, end: int, line: int, index: str
+# A bare-family refusal as `diagnostics` renders it: the line, the column, the
+# family and the index it names.
+_BARE_REFUSAL = re.compile(r"^g:(\d+):(\d+): error: `(\w+)` is one zone per (\w+),")
+
+_Refusal = tuple[int, int, str, str]
+
+
+def _without_subscripts(text: str, removed: Sequence[_Site]) -> tuple[str, Counter[_Refusal]]:
+    """`text` with each site's subscript removed, and the refusal each bare
+    name left behind should draw, at its place in the edited text."""
+    for before, after in pairwise(removed):
+        assert before.end <= after.name_at, (
+            f"{after} is written inside {before}: removing both at once removes one name"
+        )
+    edited = text
+    for site in reversed(removed):
+        edited = edited[: site.start] + edited[site.end :]
+    expected: Counter[_Refusal] = Counter()
+    shift = 0
+    for site in removed:
+        at = site.name_at - shift
+        assert edited.startswith(site.family, at), site
+        line = edited.count("\n", 0, at) + 1
+        column = at - edited.rfind("\n", 0, at)
+        expected[(line, column, site.family, site.index)] += 1
+        shift += site.end - site.start
+    return edited, expected
+
+
+def _assert_each_site_is_refused(name: str, removed: Sequence[_Site]) -> None:
+    edited, expected = _without_subscripts((GAMES / name).read_text(), removed)
+    found: Counter[_Refusal] = Counter()
+    others = []
+    for message in diagnostics(edited):
+        m = _BARE_REFUSAL.match(message)
+        if m is None:
+            others.append(message)
+        else:
+            found[(int(m[1]), int(m[2]), m[3], m[4])] += 1
+    missing, extra = expected - found, found - expected
+    assert not (missing or extra or others), (
+        f"{name}, as (line, column, family, index) once the subscripts are removed: "
+        f"not refused {sorted(missing.elements())}; "
+        f"refused where nothing was removed, or twice {sorted(extra.elements())}; "
+        f"other diagnostics {others}"
+    )
+
+
+@pytest.mark.parametrize(
+    "name,written", [pytest.param(name, written, id=Path(name).stem) for name, written in _CORPUS]
+)
+def test_corpus_subscripts_removed_are_each_refused(
+    name: str, written: tuple[_Site, ...]
 ) -> None:
-    text = (GAMES / name).read_text()
-    found = diagnostics(text[:start] + text[end:])
-    hits = [d for d in found if f"is one zone per {index}," in d and f":{line}:" in d]
-    assert len(hits) == 1, found
+    """Every subscript the game writes on a swept family, removed at once,
+    draws one refusal at the name it left bare, and nothing else is reported.
+
+    red under: a refusal for a family's first bare name only; the walk
+    stopping after its first refusal (`_bare_family_refused`)."""
+    _assert_each_site_is_refused(name, written)
+
+
+def _lone_cells() -> list[ParameterSet]:
+    """For each index a swept family is kept by, the first site of the first
+    family the corpus subscripts more than once."""
+    first: dict[str, tuple[str, _Site]] = {}
+    for name, written in _CORPUS:
+        uses = Counter(site.family for site in written)
+        for site in written:
+            if uses[site.family] > 1:
+                first.setdefault(site.index, (name, site))
+    return [
+        pytest.param(name, site, id=f"{index}-{Path(name).stem}-{site.family}")
+        for index, (name, site) in first.items()
+    ]
+
+
+@pytest.mark.parametrize("name,site", _lone_cells())
+def test_corpus_subscript_removed_alone_is_refused(name: str, site: _Site) -> None:
+    """One bare name is refused while the game still subscripts its family
+    elsewhere, the slip a designer makes in a game otherwise written right.
+
+    red under: a refusal only for a family the game never subscripts."""
+    _assert_each_site_is_refused(name, (site,))
 
 
 # --- bodies spliced in before the check: a procedure, a family library ------
