@@ -27,7 +27,7 @@ checker:
 
 # The real-game check: uniform-random playouts per file (author_facts.py).
 facts:
-  playouts: 100
+  playouts: 400
   seed_start: 0
   timeout_seconds: 900
 
