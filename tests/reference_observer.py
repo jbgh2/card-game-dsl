@@ -19,8 +19,9 @@ What is held, per seat, per pair of consecutive decisions:
   asked  the decider, and no other seat, is asked once, last, for the number
          of picks the Chooser is asked for
   chose  the decider, and no other seat, recalls each pick the Chooser made,
-         in order; a run ended by a Length Stop recalls a prefix of its last
-         call's picks, the ones `chooser.decide` recorded before the bound
+         in order, up to the game's `max_length` picks in all: a call that
+         reaches the bound recalls exactly the picks below it, counted here
+         from the picks the Chooser has returned
 
 The judgment is of net change between decisions, not of the order of events
 inside one step: a card that passes through two zones between decisions is
@@ -101,7 +102,7 @@ class Judgment:
     events: Counter[str] = field(default_factory=Counter)
     problems: list[Problem] = field(default_factory=list)
     ended_by: EndedBy | None = None
-    # Chooser calls a Length Stop cut short: answered at once, recorded in part
+    # Chooser calls the length bound cut short: answered at once, admitted in part
     cut: int = 0
 
 
@@ -222,8 +223,9 @@ def judge(game: n.Game, seed: int, policy_seed: int | None = None) -> Judgment:
     before: list[Photograph] = []
     read: dict[int, int] = {}
     last: list[tuple[int, list[Any]]] = []
+    made = [0]
 
-    def interval(decider: int | None, asked_for: int | None, ended: EndedBy | None) -> None:
+    def interval(decider: int | None, asked_for: int | None) -> None:
         rs = world[0]
         now = _photograph(rs)
         earlier = before[0] if before else _seeded(game, now)
@@ -261,17 +263,19 @@ def judge(game: n.Game, seed: int, policy_seed: int | None = None) -> Judgment:
 
             chose = [e[1] for e in gained if e[0] == "chose"]
             picks = [render(p) for p in last[0][1]] if last and last[0][0] == seat else []
-            if chose != picks and ended is EndedBy.LENGTH and chose == picks[: len(chose)]:
-                out.cut += 1
-            elif chose != picks:
-                differ("chose", f"the Chooser returned {picks}; the seat recalls {chose}")
+            if chose != picks:
+                differ("chose", f"the Chooser's admitted picks are {picks}; the seat recalls {chose}")
         before[:] = [now]
 
     def chooser(player: int, candidates: list[Any], count: int) -> list[Any]:
         out.decisions += 1
-        interval(player, count, None)
+        interval(player, count)
         taken = pick.sample(candidates, count)
-        last[:] = [(player, taken)]
+        assert game.max_length is not None
+        admitted = taken[: max(game.max_length - made[0], 0)]
+        made[0] += len(admitted)
+        out.cut += len(admitted) < len(taken)
+        last[:] = [(player, admitted)]
         return taken
 
     result = play_game(
@@ -280,6 +284,6 @@ def judge(game: n.Game, seed: int, policy_seed: int | None = None) -> Judgment:
     out.ended_by = result.ended_by
     if world:
         out.decisions += 1
-        interval(None, None, result.ended_by)
+        interval(None, None)
         out.decisions -= 1
     return out

@@ -103,6 +103,23 @@ def test_a_call_cut_by_the_length_bound_recalls_the_picks_recorded() -> None:
 Deliver = Callable[[Ctx, int, observe.ObservationEvent], None]
 
 
+def test_the_last_pick_below_the_length_bound_must_be_recalled() -> None:
+    """red under: the pick that brings the count to `max_length` is recorded
+    in no log, on the run whose last call the bound cuts."""
+
+    def bend(real: Deliver) -> Deliver:
+        def observe_(ctx: Ctx, player: int, event: observe.ObservationEvent) -> None:
+            last = ctx.rs.decisions_made in (ctx.rs.max_length - 1, ctx.rs.max_length)
+            if not (isinstance(event, observe.ChoseEvent) and last):
+                real(ctx, player, event)
+
+        return observe_
+
+    with _delivery(bend):
+        judged = judge(_game("cardlang_pinochle"), 1)
+    assert {p.kind for p in judged.problems} == {"chose"}, judged.problems[:3]
+
+
 @contextmanager
 def _projection(zone_type: str, level: ProjectionLevel) -> Iterator[None]:
     real = observe.projection_for
@@ -242,7 +259,7 @@ PLANTS: dict[str, tuple[Callable[[], Any], str, tuple[str, ...]]] = {
     "an ask counts one pick too many": (
         lambda: _delivery(_one_more_pick_asked), "asked", ("the Chooser is asked for 1; the seat is told [(",)),
     "a pick is recalled by the next seat": (
-        lambda: _delivery(_to_the_next_seat("chose")), "chose", ("the Chooser returned []", "the seat recalls []")),
+        lambda: _delivery(_to_the_next_seat("chose")), "chose", ("picks are []", "the seat recalls []")),
     "a pick is never recalled": (
         lambda: _delivery(_never("chose")), "chose", ("the seat recalls []",)),
 }
