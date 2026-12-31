@@ -68,13 +68,9 @@
       "Bash(gh api -X PATCH repos/jbgh2/card-game-dsl/branches/*)",
       "Bash(gh api -X DELETE repos/jbgh2/card-game-dsl/branches/*)",
       "Edit(//Users/benh/Projects/cardlang-fleet/**/tools/**)",
-      "Write(//Users/benh/Projects/cardlang-fleet/**/tools/**)",
       "Edit(//Users/benh/Projects/cardlang-fleet/**/.claude/settings.json)",
-      "Write(//Users/benh/Projects/cardlang-fleet/**/.claude/settings.json)",
       "Edit(//Users/benh/Projects/cardlang-fleet/**/.claude/skills/**)",
-      "Write(//Users/benh/Projects/cardlang-fleet/**/.claude/skills/**)",
-      "Edit(//Users/benh/Projects/cardlang-fleet/**/.github/**)",
-      "Write(//Users/benh/Projects/cardlang-fleet/**/.github/**)"
+      "Edit(//Users/benh/Projects/cardlang-fleet/**/.github/**)"
     ]
   },
   "hooks": {
