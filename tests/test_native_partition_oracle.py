@@ -10,7 +10,12 @@ Completeness ledger:
 - property:  every kind of disagreement the walker reports is produced by a
              pair of games built to disagree that way and no other, and the
              unbent pair reports none.
-- domain:    `KINDS`, the members of the walker's `Kind`.
+- domain:    `KINDS`, the members of the walker's `Kind`, crossed with
+             `MODES`, the walk of every line and the walk of sampled lines;
+             then each thing a caller of `sample` may say of a pairing
+             (`may_end_alone`, `paid`, `recall`, `movers`, `read`, a deal
+             that `follows` another, a deal opened by its own state), each
+             on a pair built so that saying it changes the verdict.
 - registry:  `tests/native_partition_oracle.py::Kind`; `CASES` below is keyed
              by it and `test_every_kind_has_a_cell` holds the two equal.
 - held by:   Derived and Pinned. The grid's parameters are `KINDS` itself.
@@ -31,7 +36,7 @@ from typing import Any
 import pytest
 
 from tests import native_partition_oracle as npo
-from tests.native_partition_oracle import KINDS, Deal, Kind, walk
+from tests.native_partition_oracle import KINDS, Deal, Kind, sample, walk
 
 Node = dict[str, Any]
 
@@ -63,6 +68,9 @@ class _State:
 
     def apply_action(self, action: int) -> None:
         self.node = self.node["chance" if "chance" in self.node else "moves"][action]
+
+    def clone(self) -> _State:
+        return _State(self.game, self.node)
 
 
 class _Type:
@@ -112,11 +120,18 @@ def _pair() -> tuple[Node, Node]:
     return _tree("c"), _tree("n")
 
 
-def _run(ours: Node, native: Node, to_native: dict[str, int] = MAP) -> npo.Walk:
-    return walk(_Game("ours", ours), _Native("native", native), to_native, DEALS)
+MODES = ("every line", "sampled lines")
 
 
-def _bend(kind: Kind) -> npo.Walk:
+def _run(
+    ours: Node, native: Node, to_native: dict[str, int] = MAP, mode: str = MODES[0]
+) -> npo.Walk:
+    if mode == MODES[0]:
+        return walk(_Game("ours", ours), _Native("native", native), to_native, DEALS)
+    return sample(_Game("ours", ours), _Native("native", native), to_native, DEALS, 8)
+
+
+def _bend(kind: Kind, mode: str = MODES[0]) -> npo.Walk:
     ours, native = _pair()
     first, native_first = ours["chance"][0], native["chance"][0]
     to_native = dict(MAP)
@@ -142,7 +157,7 @@ def _bend(kind: Kind) -> npo.Walk:
         ours["chance"][1]["info"] = ("c1", "c-seat-1-sees-the-deal")
     elif kind == "ours coarser":
         ours["chance"][1]["info"] = ("c0", "ch")
-    return _run(ours, native, to_native)
+    return _run(ours, native, to_native, mode)
 
 
 CASES: dict[Kind, int | None] = {
@@ -172,9 +187,10 @@ def test_the_unbent_pair_agrees() -> None:
     npo.assert_agrees(result)
 
 
+@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("kind", KINDS)
-def test_one_bend_is_named_as_itself_and_as_nothing_else(kind: Kind) -> None:
-    result = _bend(kind)
+def test_one_bend_is_named_as_itself_and_as_nothing_else(kind: Kind, mode: str) -> None:
+    result = _bend(kind, mode)
     assert {d.kind for d in result.disagreements} == {kind}, result.disagreements
     assert {d.seat for d in result.disagreements} == {CASES[kind]}
     with pytest.raises(AssertionError, match=kind):
@@ -209,6 +225,150 @@ def test_seat_counts_must_match() -> None:
     ours, native = _pair()
     with pytest.raises(AssertionError, match="seats"):
         walk(_Game("ours", ours), _Native("native", native, seats=3), MAP, DEALS)
+
+
+def _sampled(ours: Node, native: Node, deals: Any = DEALS, **said: Any) -> npo.Walk:
+    return sample(_Game("ours", ours), _Native("native", native), MAP, deals, 8, **said)
+
+
+def test_sampled_lines_of_the_unbent_pair_agree_and_are_counted() -> None:
+    result = _sampled(*_pair(), forks=1)
+    assert result.disagreements == []
+    assert len(result.lines) == len(DEALS) * 8 * 2 and set(result.lines) == {1}
+    assert (result.decisions, result.terminals) == (2, 4)
+
+
+def test_a_sibling_line_leaves_its_line_at_one_decision() -> None:
+    """With one line a deal, only a sibling reaches the action its line did
+    not take."""
+    alone = sample(_Game("ours", _pair()[0]), _Native("native", _pair()[1]), MAP, DEALS, 1)
+    forked = sample(
+        _Game("ours", _pair()[0]), _Native("native", _pair()[1]), MAP, DEALS, 1, forks=1
+    )
+    assert (alone.terminals, forked.terminals) == (2, 4)
+
+
+@pytest.mark.parametrize("side", ["ours", "native"])
+def test_a_side_allowed_to_end_alone_cuts_the_line(side: str) -> None:
+    ours, native = _pair()
+    (ours if side == "ours" else native)["chance"][0] = _end(3, -3)
+    refused = _sampled(ours, native)
+    assert {d.kind for d in refused.disagreements} == {f"{side} ended alone"}
+    allowed = _sampled(ours, native, may_end_alone=(side,))
+    assert allowed.disagreements == []
+    (cut,) = allowed.cuts
+    assert (cut.deal.label, cut.ended, cut.returns, cut.line) == ("d0", side, (3, -3), ())
+    other = "native" if side == "ours" else "ours"
+    assert _sampled(ours, native, may_end_alone=(other,)).disagreements
+
+
+def test_payoffs_agree_as_the_caller_says() -> None:
+    ours, native = _pair()
+    native["chance"][0]["moves"][0] = _end(5, -5)
+    assert {d.kind for d in _sampled(ours, native).disagreements} == {"returns"}
+    same_sign = lambda a, b: [x > 0 for x in a] == [y > 0 for y in b]  # noqa: E731
+    assert _sampled(ours, native, paid=same_sign).disagreements == []
+    native["chance"][0]["moves"][0] = _end(-5, 5)
+    assert {d.kind for d in _sampled(ours, native, paid=same_sign).disagreements} == {"returns"}
+
+
+def _two_turns(tag: str, forgets: bool) -> Node:
+    """Seat 0 moves twice in one deal; a forgetful game gives its second
+    turn one string whatever it did at its first."""
+    def second(first: str) -> Node:
+        info = f"{tag}-second" if forgets else f"{tag}-second-after-{first}"
+        return {"p": 0, "info": (info, f"{tag}h"), "moves": {0: _end(0, 0), 1: _end(0, 0)}}
+
+    first = {"p": 0, "info": (f"{tag}-first", f"{tag}h"), "moves": {0: second("go"), 1: second("stop")}}
+    return {"chance": {0: first, 1: copy.deepcopy(first)}}
+
+
+def test_recall_refines_a_native_string_that_forgets_the_seats_own_turns() -> None:
+    ours, native = _two_turns("c", forgets=False), _two_turns("n", forgets=True)
+    one = (DEALS[0],)
+    forgetful = _sampled(ours, native, one, forks=2)
+    assert {(d.kind, d.seat) for d in forgetful.disagreements} == {("ours finer", 0)}
+    assert _sampled(ours, native, one, forks=2, recall=True).disagreements == []
+    leaking = _two_turns("c", forgets=False)
+    leaking["chance"][0]["moves"][1]["info"] = ("c-second-after-stop", "c-seat-1-saw-stop")
+    found = _sampled(leaking, native, one, forks=2, recall=True).disagreements
+    assert {(d.kind, d.seat) for d in found} == {("ours finer", 1)}
+
+
+def test_recall_keeps_what_the_native_game_showed_the_seat_before() -> None:
+    """A native string that shows the deal at a seat's first turn and forgets
+    it at the second is refined by the first string, not by the action alone."""
+    ours, native = _two_turns("c", forgets=False), _two_turns("n", forgets=True)
+    for game in (ours, native):
+        for deal in (0, 1):
+            first = game["chance"][deal]
+            first["info"] = (f"{first['info'][0]}-deal-{deal}", first["info"][1])
+    for deal in (0, 1):
+        for second in ours["chance"][deal]["moves"].values():
+            second["info"] = (f"{second['info'][0]}-deal-{deal}", second["info"][1])
+    assert _sampled(ours, native, forks=2, recall=True).disagreements == []
+    assert {(d.kind, d.seat) for d in _sampled(ours, native, forks=2).disagreements} == {
+        ("ours finer", 0)
+    }
+
+
+def test_shared_counts_the_nodes_the_native_game_cannot_tell_apart() -> None:
+    result = _run(*_pair())
+    assert (result.shared(0), result.shared(1)) == (0, 2)
+
+
+def test_movers_compares_a_seat_only_where_it_moves() -> None:
+    ours, native = _pair()
+    ours["chance"][1]["info"] = ("c1", "c-seat-1-sees-the-deal")
+    assert {d.seat for d in _sampled(ours, native).disagreements} == {1}
+    quiet = _sampled(ours, native, movers=True)
+    assert quiet.disagreements == [] and quiet.seen[1] == []
+    ours["chance"][1]["info"] = ("c0", "ch")
+    assert {(d.kind, d.seat) for d in _sampled(ours, native, movers=True).disagreements} == {
+        ("ours coarser", 0)
+    }
+
+
+def test_read_is_applied_to_every_native_string() -> None:
+    ours, native = _pair()
+    native["chance"][1]["info"] = ("n1", "nh-and-more")
+    assert {(d.kind, d.seat) for d in _sampled(ours, native).disagreements} == {("ours coarser", 1)}
+    assert _sampled(ours, native, read=lambda shown: shown[:2]).disagreements == []
+
+
+def test_a_deal_that_follows_another_replays_its_lines() -> None:
+    ours, native = _two_turns("c", forgets=False), _two_turns("n", forgets=False)
+    first = Deal("d0", 0, (0,))
+    follower = Deal("d1", 1, (1,), follows="d0")
+    result = sample(_Game("ours", ours), _Native("native", native), MAP, (first, follower), 1)
+    lines = sorted(where.split(" ")[1] for _, _, where in result.seen[0] if "-" not in where and where.split(" ")[1] != "root")
+    assert len(lines) == 2 and lines[0] == lines[1], result.seen[0]
+    with pytest.raises(AssertionError, match="no earlier deal"):
+        sample(_Game("ours", ours), _Native("native", native), MAP, (follower,), 1)
+    with pytest.raises(AssertionError, match="two deals are labelled"):
+        sample(_Game("ours", ours), _Native("native", native), MAP, (first, first), 1)
+
+
+def test_a_deal_opened_by_its_own_state_is_walked_from_that_state() -> None:
+    ours, native = _pair()
+    game = _Game("ours", ours)
+    at_second = game.new_initial_state()
+    at_second.apply_action(1)
+    wrong_seed = Deal("d1", 0, (1,), ours=at_second)
+    for result in (
+        sample(game, _Native("native", native), MAP, (wrong_seed,), 4),
+        walk(game, _Native("native", native), MAP, (wrong_seed,)),
+    ):
+        assert result.disagreements == [] and result.terminals == 2
+    unopened = Deal("d1", 0, (1,))
+    assert sample(game, _Native("native", native), MAP, (unopened,), 4).disagreements
+
+
+def test_a_sample_of_no_line_is_refused() -> None:
+    with pytest.raises(AssertionError, match="sample nothing"):
+        sample(_Game("ours", _pair()[0]), _Native("native", _pair()[1]), MAP, DEALS, 0)
+    with pytest.raises(AssertionError, match="compares nothing"):
+        sample(_Game("ours", _pair()[0]), _Native("native", _pair()[1]), MAP, (), 1)
 
 
 def _imports(source: str) -> set[str]:
