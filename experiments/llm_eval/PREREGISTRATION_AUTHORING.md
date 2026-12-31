@@ -151,21 +151,54 @@ things differ from the design as amended on 2026-12-11.
    the environment it ran in held 0.120.0 when read on 2026-12-16. No
    request has been sent under 2.19.0 at the time of writing.
 
+**Amended 2026-12-31, after the first run and before the second.** The
+operator set the second run's spend at $5 on 2026-12-31, where the design
+above held a $40 ceiling over 20 attempts. The second run is five attempts:
+every game once, on `claude-sonnet-5` alone, under a $4 ceiling. No model
+has been called for the second run at the time of writing. The reasons for
+this cut over the others $5 buys:
+
+- **Every game, once.** The refusals a model meets differ by game far more
+  than by attempt: the first run's give-ups and standing refusals are
+  Go Fish's ask, Euchre's bowers and a trick round's winner, each one
+  game's. Five games once reach more of the checker than two games twice.
+- **`claude-sonnet-5`.** It is the model the checker's words failed most
+  in the first run (six give-ups, against none for `claude-opus-5`), so its
+  list of refusals it could not act on is the harder reading of the epic's
+  finish line. Its prices are three-fifths of `claude-opus-5`'s
+  (`providers.PRICES`), which is what lets five attempts fit. The two live
+  checks of this design (2026-11-26 and 2026-12-31, both Hearts, both
+  `claude-opus-5`, both green at reply 3, $1.67 and $1.55) are the only
+  `claude-opus-5` attempts under it, and neither is part of a run.
+- **The $4 ceiling.** The ceiling is checked before every call, so a run
+  can pass it by the cost of one call. The six calls of the two live checks
+  averaged $0.54 on `claude-opus-5`, about $0.32 at `claude-sonnet-5`'s
+  prices; a call whose reply reaches the 64,000-token output limit bills
+  $0.96 of output alone. An estimate from the live checks, scaled to
+  `claude-sonnet-5`'s prices: about $0.95 for an attempt green at reply 3
+  and about $2.20 for one that uses all eight replies, so five attempts lie
+  between about $4 and $11 and the ceiling is likely to stop the run short
+  of the fifth game. The run takes the games in the config's order, so a
+  run the ceiling stops loses Euchre first, then Crazy Eights.
+
+What the smaller run gives up is stated under "What this run cannot
+settle".
+
 ## Design
 
 | | |
 |---|---|
-| models | `frontier` = `claude-opus-5`, `mid` = `claude-sonnet-5` (the newest ids the playing rigs' configs carry) |
+| models | `mid` = `claude-sonnet-5` alone; the config also defines `frontier` = `claude-opus-5`, which the roster leaves out (the newest ids the playing rigs' configs carry) |
 | request | `max_tokens: 64000`, `thinking: {type: adaptive}`, `output_config: {effort: high}`, streamed |
 | prompt cache | two breakpoints, both one-hour (`ttl: 1h`): on the references block (the task text and the reference files, the same for every game) and on the request's last block |
 | games | 3 corpus games withheld, 2 candidates (below) |
-| attempts | 2 per (game, model), each a fresh conversation |
+| attempts | 1 per game, a fresh conversation each |
 | round limit | 8 replies per attempt, the first included, a reply holding no file counted; the model is told the limit |
 | a declined reply | ends its attempt, as `declined`; no further request is sent in that attempt |
-| decline limit | the run stops once 2 attempts have ended declined (`decline_limit`); the limit counts across the run, and the run takes games, then models, then attempts in that order, so two declined attempts on the first model end the run before the second model is called |
+| decline limit | the run stops once 2 attempts have ended declined (`decline_limit`); the limit counts across the run, and the run takes the games in the config's order |
 | checker | `python -m cardlang check game.cardlang`, text form, this checkout |
 | real-game check | 400 uniform-random playouts per file (`author_facts.py`) |
-| ceiling | `max_cost_usd: 40` over the results tree's spend log in a rolling 24 hours (`window: 24h`), with token backstops |
+| ceiling | `max_cost_usd: 4` over the results tree's spend log in a rolling 24 hours (`window: 24h`), with token backstops |
 
 **Games.** The set is derived from the tree, never labelled
 (`author_run.held_out_set`):
@@ -333,7 +366,8 @@ Every figure is derived from the recorded rounds by `author_run` and
 
 ## Stopping rule
 
-Two attempts per (game, model), fixed here before the first call. No
+One attempt per game on the one model, fixed here before the second run's
+first call (the first run took two per game and model). No
 re-run of an attempt for its result; no extension of the round limit on a
 near-miss. The ceiling stops the run between calls, records the attempt it
 stopped as `stopped_by_ceiling`, and the report states the partial N. The
@@ -357,8 +391,10 @@ Cost, at list prices with the prompt cache (`providers.PRICES`):
   round's history: about $33.20 an attempt on `claude-opus-5` and $19.90 on
   `claude-sonnet-5`, about $530 for the 20.
 
-The $40 ceiling sits far below the bound, so a run far from the estimate
-stops as a partial N rather than spending toward the bound.
+The hard bound for the second run's five `claude-sonnet-5` attempts is
+about $100. The $4 ceiling sits far below it and inside the estimate of
+2026-12-31 above, so the run is expected to stop as a partial N, and the
+report states which games it reached.
 
 ## What would make the result unusable
 
@@ -372,9 +408,14 @@ stops as a partial N rather than spending toward the bound.
 
 ## What this run cannot settle
 
-- **Two models, five games, two attempts.** A stand rate is a sample of the
-  refusals these attempts reached; a refusal no attempt reached is not
-  measured.
+- **One model, five games at most, one attempt each.** A stand rate is a
+  sample of the refusals these attempts reached; a refusal no attempt
+  reached is not measured. With one attempt a game, nothing separates a
+  game's difficulty from one conversation's luck, and no figure of this run
+  is a rate for a game. `claude-opus-5` is not in the run: the first run's
+  `claude-opus-5` results are confounded by its declined replies, and the
+  two live checks are one game. A game the ceiling stops the run before is
+  not measured at all.
 - **One thinking setting.** The request runs adaptive thinking at effort
   `high`, and the API returns the thinking blocks with their text omitted,
   so the rig neither shows nor measures what a model reasoned; another
