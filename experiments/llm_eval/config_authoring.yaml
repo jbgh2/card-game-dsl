@@ -13,7 +13,7 @@ results_dir: experiments/llm_eval/results_authoring
 round_limit: 8
 
 # Attempts per (game, model). Each is independent: a fresh conversation.
-attempts: 2
+attempts: 1
 
 # The run stops once this many attempts have ended at a reply the API
 # declined (`stop_reason` "refusal"). A declined reply ends its attempt.
@@ -100,10 +100,12 @@ games:
 token_budget:
   max_input_tokens: 40000000
   max_output_tokens: 3000000
-  max_cost_usd: 40.0
+  max_cost_usd: 4.0
   window: 24h
 
-roster: [frontier, mid]
+# The second run's roster is `mid` alone (the preregistration's amendment of
+# 2026-12-31); `frontier` stays defined for a run that names it.
+roster: [mid]
 
 models:
   # Ids and request keys as the playing rigs' configs use them. Thinking is
