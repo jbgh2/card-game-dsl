@@ -330,7 +330,7 @@ def _says_every_bid(state: Any, action: int) -> tuple[Said, ...]:
     strict=True,
     raises=AssertionError,
     reason="our bidder names a strain and never a level, so no jump bid can be made; "
-    "Bridge allows any bid above the standing one",
+    "Bridge allows any bid above the standing one (issue #1224)",
 )
 def test_a_bidder_may_jump() -> None:
     jumps = tuple(f"jump({bid})" for bid in range(FIRST_BID, FIRST_BID + 7 * len(STRAINS)))

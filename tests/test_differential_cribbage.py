@@ -40,7 +40,8 @@ Completeness ledger:
              that ends the game beyond the bound above, and which seat wins
              it where native's count takes both past 121; that the cards a
              show turns up reach the other seat, since native's strings never
-             show the crib or a hand counted; what a seat that is not to move
+             show the crib or a hand counted, and ours does not show the
+             crib (issue #1226); what a seat that is not to move
              can tell apart; that the native game is Cribbage as Pagat gives
              it (it is the oracle, and a disagreement is settled against
              Pagat).

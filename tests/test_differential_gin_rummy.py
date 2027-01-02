@@ -623,7 +623,7 @@ def _again(chooser: random.Random) -> random.Random:
     raises=AssertionError,
     reason="a knocker who holds gin and lays it down with a card over is paid for gin by "
     "ours, which reads the hand, and for a knock by native, which reads what is laid down; "
-    "the rules have the knocker arrange the whole hand as far as it goes",
+    "the rules have the knocker arrange the whole hand as far as it goes (issue #1225)",
 )
 def test_gin_laid_down_short_scores_as_native_pays() -> None:
     windows = _windows(_green(), laid_short=True)
