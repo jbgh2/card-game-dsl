@@ -254,6 +254,7 @@ _COVERED: dict[str, str] = {
     "conformance_steps": "test_conformance_bounds.py",
     "conformance_verbs_unreached": "test_conformance_bounds.py",
     "greedy_prefers": "test_greedy_preference.py",
+    "outside_judge": "test_outside_judges.py",
 }
 # Judgment fields with no staleness grid. Each is consumed by a proof that
 # asserts over it, so a value that breaks the proof reddens there; what none of

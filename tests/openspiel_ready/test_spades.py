@@ -11,9 +11,9 @@ class TestReadiness(ReadinessProofs):
             native="spades",
             difference=(
                 "the native game caps a bid so that a partnership's two never pass "
-                "13, and plays one hand where ours plays on to a score; the bid order "
-                "(issue #1188) and the losing floor (issue #1189) of ours are wrong "
-                "first"
+                "13, and plays one hand where ours plays on to a score; our bid order "
+                "(issue #1188) and our losing floor (issue #1189) depart from the "
+                "rules, and a comparison waits on both"
             ),
             issue="issue #TODO-spades",
         ),
