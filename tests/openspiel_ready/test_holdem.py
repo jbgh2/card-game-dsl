@@ -58,7 +58,7 @@ class TestReadiness(ReadinessProofs):
                 "plays until one seat holds every chip, so it has all-ins, side pots "
                 "and busted seats, and lifts the cap when a street opens two-handed"
             ),
-            issue="issue #TODO-holdem",
+            issue="issue #1231",
         ),
         hidden_zone="hole",
         depth=11,

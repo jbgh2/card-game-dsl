@@ -51,7 +51,7 @@ class TestReadiness(ReadinessProofs):
                 "offers the same bets; it spells check and call as one action, and "
                 "bet and raise as another"
             ),
-            issue="issue #476",
+            issue="issue #1231",
         ),
         hidden_zone="hole",
         depth=7,

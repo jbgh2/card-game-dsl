@@ -15,7 +15,7 @@ class TestReadiness(ReadinessProofs):
                 "(issue #1188) and our losing floor (issue #1189) depart from the "
                 "rules, and a comparison waits on both"
             ),
-            issue="issue #TODO-spades",
+            issue="issue #1228",
         ),
         adapter_terminal_steps=150,  # greedy line 56-112 steps over the manifest
     )

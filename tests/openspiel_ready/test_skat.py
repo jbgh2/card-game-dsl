@@ -25,7 +25,7 @@ class TestReadiness(ReadinessProofs):
                 "game and no announcement, and plays one deal where ours plays "
                 "thirty-six"
             ),
-            issue="issue #TODO-skat",
+            issue="issue #1230",
         ),
         # The swap pauses on the first decider: the deck is empty once the
         # ten-card hands and the skat are dealt, so the single-opponent

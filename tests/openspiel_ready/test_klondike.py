@@ -77,7 +77,7 @@ class TestReadiness(ReadinessProofs):
                 "cards sent home, and stops at a depth limit where ours can be "
                 "abandoned"
             ),
-            issue="issue #TODO-klondike",
+            issue="issue #1229",
         ),
         hidden_zone="tableau_down",
         stock_zone="deck",
