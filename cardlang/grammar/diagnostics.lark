@@ -76,6 +76,30 @@ retired_row: RETIRED_ROW_KEY (":" | ":=" | "=") expr
 RETIRED_ROW_KEY: /(?!(?:all|one|some|jointly|not|is|number)\b)[a-zA-Z_][a-zA-Z0-9_]*/
 _RETIRED_TRICK_ORDER_KW: "trick_order" /(?![A-Za-z0-9_])/
 
+// --- a ranking written under `loser:` -------------------------------------
+// `loser:` takes a player and `winner:` a ranking; the two sit side by side,
+// and a direction word opens an aggregator wherever an expression may start,
+// so the main grammar reads this as one left unfinished and stops at the next
+// clause. The twin is the direction and ONE name, bare or indexed, as
+// `winner:` takes it: an aggregator goes on to `over`, which opens no game
+// item, so no expression of the language is a second reading of it.
+%extend loser: _LOSER_KW ":" RANK_DIR RESULT_VAR_NAME [index] -> loser_ranked_reject
+
+// --- a trick round's winner followed by a second word, or by brackets ------
+// The winner is one name, and the round ends at it unless `trump` or `early`
+// follows. A second word is read by the main grammar as the head of the next
+// statement, and a bracket as nothing, so each fails past the slip. The word
+// is any but the two clause keywords, so a round that carries a clause is the
+// language's alone; each twin takes the clauses after its slip, so a round
+// written with one still ends where it does. A statement never starts with
+// the text a statement leaves once its first word is taken, so a correct
+// round followed by any statement has no reading through the word twin
+// (tests/test_result_and_round_twins.py crosses every statement).
+%extend round_stmt: _ROUND_KW NAME _FROM_KW expr _OVER_KW expr _SOURCE_KW NAME _INTO_KW NAME _WINNER_KW NAME ROUND_STRAY_WORD [_TRUMP_KW expr] [_EARLY_KW NAME]                          -> round_winner_word_reject
+                  | _ROUND_KW NAME _FROM_KW expr _OVER_KW expr _SOURCE_KW NAME _INTO_KW NAME _WINNER_KW NAME ROUND_STRAY_BRACKET [expr ("," expr)*] ")" [_TRUMP_KW expr] [_EARLY_KW NAME] -> round_winner_brackets_reject
+ROUND_STRAY_WORD: /(?!(?:trump|early)\b)[a-zA-Z_][a-zA-Z0-9_]*/
+ROUND_STRAY_BRACKET: /\(/
+
 // --- the suit ranking: written into `ranking:`, or as a comma list --------
 // A Suit Ranking is its own clause; a designer who knows `ranking:` writes the
 // suits into it with the word that names them. The comma arm is the list habit.

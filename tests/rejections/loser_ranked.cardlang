@@ -1,0 +1,21 @@
+// Guard: parse.py's `loser_ranked_reject` (diagnostics.lark). `loser:` names
+// one player; a ranking written under it is refused naming `winner:` with
+// the direction turned, and the selection a one-loser game writes.
+game LoserRanked {
+  players: 4
+  max_length: 1000
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck : Deck
+    hand[player] : Hand<player>
+    trick_pile : TrickPile
+  }
+  state { score[player] : Integer = 0 }
+  phase play {
+    round play_to_trick from 0 over all players source hand into trick_pile
+          winner highest_of_led_suit
+    score[winner] += 1
+  }
+  loser: highest score
+}

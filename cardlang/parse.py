@@ -1039,6 +1039,22 @@ class _Builder(Transformer[Token, n.Game]):
     def loser(self, meta: Meta, c: list[object]) -> n.Loser:
         return n.Loser(selection=_as_expr(c[0]), span=self._span(meta))
 
+    def loser_ranked_reject(self, meta: Meta, c: list[object]) -> None:
+        way, name = str(c[0]), str(c[1])
+        written = f"{way} {name}" + (f"[{c[2]}]" if c[2] is not None else "")
+        other = "lowest" if way == "highest" else "highest"
+        raise DiagnosticError(
+            Told(Diagnostic(
+                Severity.ERROR,
+                f"`loser:` names one player, and `{written}` ranks every player by `{name}`. "
+                f"A ranked result is a `winner:` — where the {way} {name} loses and the "
+                f"{other} wins, write `winner: {other} {name}`; where one player loses and "
+                "the rest are not ranked, name that player: `loser: the player where …`",
+                self._span(meta),
+                code=Code.WRONG_SPELLING,
+            ), self._author)
+        )
+
     def stop_tie(self, meta: Meta, c: list[object]) -> n.StopResult:
         return n.StopResult(kind="tie")
 
@@ -1542,6 +1558,52 @@ class _Builder(Transformer[Token, n.Game]):
             trump=trump,
             early_termination=early,
             span=self._span(meta),
+        )
+
+    def _token_span(self, token: Token) -> Span:
+        """A token's own spelling, where a twin's slip is one word of its node."""
+        assert token.start_pos is not None and token.end_pos is not None
+        assert token.line is not None and token.column is not None
+        return Span(
+            source_name=self._source_name,
+            start=token.start_pos,
+            end=token.end_pos,
+            line=token.line + self._line_offset,
+            column=token.column,
+        )
+
+    _OWN_TRICK_ORDER = (
+        "where the game ranks cards its own way, write `winner highest_by_trick_order` "
+        "and answer `card_strength` after the game's closing brace: "
+        "`function card_strength(card : Card) = …`"
+    )
+
+    def round_winner_word_reject(self, meta: Meta, c: list[object]) -> None:
+        stray = next(t for t in c if isinstance(t, Token) and t.type == "ROUND_STRAY_WORD")
+        raise DiagnosticError(
+            Told(Diagnostic(
+                Severity.ERROR,
+                f"a trick round's `winner` is one name, and `{stray}` is a second word after "
+                "it — name the winner alone. A trump suit is written `trump <suit>` and an "
+                f"early finish `early <name>`; {self._OWN_TRICK_ORDER}",
+                self._token_span(stray),
+                code=Code.WRONG_SPELLING,
+            ), self._author)
+        )
+
+    def round_winner_brackets_reject(self, meta: Meta, c: list[object]) -> None:
+        at = next(i for i, t in enumerate(c) if isinstance(t, Token) and t.type == "ROUND_STRAY_BRACKET")
+        bracket, winner = c[at], c[at - 1]
+        assert isinstance(bracket, Token)
+        raise DiagnosticError(
+            Told(Diagnostic(
+                Severity.ERROR,
+                "a trick round's `winner` is one bare name and takes nothing in brackets — "
+                f"write `winner {winner}`. The round names its cards itself (`source …`, "
+                f"`into …`); {self._OWN_TRICK_ORDER}",
+                self._token_span(bracket),
+                code=Code.WRONG_SPELLING,
+            ), self._author)
         )
 
     def climb_stmt(self, meta: Meta, c: list[object]) -> n.ClimbRound:

@@ -141,6 +141,10 @@ _PARSE_LEVEL_CASES = frozenset(
         "trump_clause_retired",
         "stop_result_lead_after",
         "stop_result_lead_beyond",
+        "loser_ranked",
+        "loser_ranked_indexed",
+        "round_winner_brackets",
+        "round_winner_second_word",
         # The Stop Result's parse-layer refusals: a value slip and a ranking's
         # name left off are the grammar refusing the text, the `max_length`
         # hint's two sites likewise, and a second clause is the builder's
