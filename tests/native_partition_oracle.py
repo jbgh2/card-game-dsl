@@ -315,8 +315,9 @@ def sample(
 
     A line picks uniformly among the actions our game offers, by a generator
     seeded with the deal's label and the line's number. A sibling replays its
-    line by action string, takes a different action at one seeded decision,
-    and keeps to the line's strings after it wherever they are still offered:
+    line by action string, takes a different action at one seeded decision
+    past the deal's `opening`, and keeps to the line's strings after it
+    wherever they are still offered:
     the two lines differ by one choice, so a seat that choice is hidden from
     meets nodes the native game gives one string. Where a side named in
     `may_end_alone` ends and the other does not, the line is a `Cut` and no
@@ -361,7 +362,8 @@ def sample(
             mine.append(base)
             for sibling in range(forks):
                 chooser = random.Random(f"{deal.label}/{number}/{sibling}")
-                turn = chooser.randrange(len(base)) if base else None
+                kept = len(deal.opening)
+                turn = kept + chooser.randrange(len(base) - kept) if len(base) > kept else None
                 mine.append(
                     _line(ours, native, to_native, deal, chooser, base, turn, told, met, out)
                 )
