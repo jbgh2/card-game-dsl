@@ -1,0 +1,21 @@
+// Guard: parse.py's `loser_ranked_reject` (diagnostics.lark), the score
+// written with its index: the refusal quotes the spelling and names the
+// ranking by the bare score.
+game LoserRankedIndexed {
+  players: 4
+  max_length: 1000
+  cards: standard52
+  ranking: aces high
+  zones {
+    deck : Deck
+    hand[player] : Hand<player>
+    trick_pile : TrickPile
+  }
+  state { score[player] : Integer = 0 }
+  phase play {
+    round play_to_trick from 0 over all players source hand into trick_pile
+          winner highest_of_led_suit
+    score[winner] += 1
+  }
+  loser: lowest score[player]
+}

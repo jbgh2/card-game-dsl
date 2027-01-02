@@ -1,0 +1,1 @@
+loser_ranked.cardlang:20:3: error: `loser:` names one player, and `highest score` ranks every player by `score`. A ranked result is a `winner:` — where the highest score loses and the lowest wins, write `winner: lowest score`; where one player loses and the rest are not ranked, name that player: `loser: the player where …`
