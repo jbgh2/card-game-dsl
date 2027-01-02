@@ -28,7 +28,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import RevealEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, action_strings
+from .harness import GAMES_DIR, Compared, GameSpec, ReadinessProofs, action_strings
 
 PATH = str(GAMES_DIR / "gops.cardlang")
 
@@ -37,6 +37,7 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_gops",
         "gops.cardlang",
+        outside_judge=Compared("goofspiel", "tests/test_differential_gops.py"),
         stock_zone="prize_deck",
         swap_axis="rank",
         adapter_terminal_steps=40,

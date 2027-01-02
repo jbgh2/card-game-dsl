@@ -122,6 +122,7 @@ from .harness import (
     ONE_SEED,
     REGISTERED_GAMES,
     GameSpec,
+    NoNative,
     opening_actions,
     opening_status,
     provenance_walk,
@@ -515,10 +516,16 @@ def test_every_refusal_arm_of_opening_actions_has_a_probe() -> None:
     )
 
 
+PROBE = NoNative("a probe of the opening, which registers no game")
+
+
 def _probe(*moves: tuple[str, str | None]) -> list[int]:
     return opening_actions(
         GameSpec(
-            "cardlang_probe", "french-tarot.cardlang", provenance_opening=moves
+            "cardlang_probe",
+            "french-tarot.cardlang",
+            outside_judge=PROBE,
+            provenance_opening=moves,
         ),
         SEED,
     )
@@ -563,6 +570,7 @@ def test_an_opening_that_outlives_the_game_is_refused() -> None:
             GameSpec(
                 "cardlang_probe",
                 "kuhn-poker.cardlang",
+                outside_judge=PROBE,
                 provenance_opening=(("check", None),) * 3,
             ),
             SEED,

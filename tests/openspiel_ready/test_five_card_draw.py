@@ -46,7 +46,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 PATH = str(GAMES_DIR / "five-card-draw.cardlang")
 
@@ -55,6 +55,12 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_five_card_draw",
         "five-card-draw.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "universal_poker deals hole and board cards only, so no player can "
+                "exchange a card"
+            ),
+        ),
         hidden_zone="hole",
         depth=4,
         swap_axis="any",

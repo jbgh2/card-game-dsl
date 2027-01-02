@@ -18,13 +18,19 @@ from cardlang.runtime.observe import AnnounceEvent, ChoseEvent, MovementEvent, O
 from cardlang.runtime.tichu_combinations import INTERRUPT_DECLINE, Play
 from cardlang.runtime.tichu_combinations import WISH_TOKENS
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_tichu",
         "tichu.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry's one climbing game is dou_dizhu, three-handed with a "
+                "landlord and no special cards, passing or partners"
+            ),
+        ),
         conformance_steps=120,
         # The bounded walk is a random line from a pinned generator, and the
         # verbs below sit past what 120 steps of it reach — measured on that

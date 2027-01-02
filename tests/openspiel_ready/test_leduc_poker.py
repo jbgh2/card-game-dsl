@@ -36,7 +36,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, ReplayChooser, load, run
 from cardlang.runtime.driver import play_game
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, action_strings
+from .harness import GAMES_DIR, Compared, GameSpec, ReadinessProofs, action_strings
 
 pyspiel = pytest.importorskip("pyspiel")
 
@@ -49,6 +49,7 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         SHORT_NAME,
         "leduc-poker.cardlang",
+        outside_judge=Compared("leduc_poker", "tests/test_differential_leduc_poker.py"),
         depth=2,
         swap_axis="any",
         adapter_terminal_steps=10,

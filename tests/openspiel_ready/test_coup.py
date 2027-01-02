@@ -10,7 +10,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, MovementEvent, ObservationEvent, RevealEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
@@ -22,6 +22,12 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_coup",
         "coup.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry has no game of claimed roles; its bluffing games are "
+                "liars_dice and sheriff"
+            ),
+        ),
         hidden_zone="influence",
         adapter_terminal_steps=500,
     )

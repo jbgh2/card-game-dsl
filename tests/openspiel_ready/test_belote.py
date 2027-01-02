@@ -89,7 +89,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, ChoseEvent, MovementEvent, ObservationEvent, RevealEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, greedy_pick
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs, greedy_pick
 
 PATH = str(GAMES_DIR / "belote.cardlang")
 
@@ -98,6 +98,12 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_belote",
         "belote.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry's trick games are other games: neither euchre nor skat has its "
+                "declarations, its duty to over-trump or its score for falling short"
+            ),
+        ),
         adapter_terminal_steps=500,
         # The plain `legal[0]` line passes at every trump-making ask — `pass`
         # sorts below `take` and `take_suit` — so every hand is thrown in and

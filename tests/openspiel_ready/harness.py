@@ -194,12 +194,50 @@ def action_strings(space: Any, actions: list[int]) -> list[str]:
 
 
 @dataclass(frozen=True)
+class Compared:
+    """OpenSpiel's `native` plays this game, and `module`, a path from the repo
+    root, walks the two side by side."""
+
+    native: str
+    module: str
+
+
+@dataclass(frozen=True)
+class Uncompared:
+    """OpenSpiel's `native` plays this game or a variant of it, and nothing
+    compares them: `difference` is what a comparison has to bridge, `issue` the
+    `issue #N` that owns it."""
+
+    native: str
+    difference: str
+    issue: str
+
+
+@dataclass(frozen=True)
+class NoNative:
+    """OpenSpiel has no native game that plays this one, and `reason` says what
+    was ruled out."""
+
+    reason: str
+
+
+# The Outside Judge of a game (docs/glossary/outside-judge.md). A closed union,
+# so a consumer dispatches it with `assert_never`; what each arm's strings must
+# name is `test_outside_judges.py`'s.
+OutsideJudge = Compared | Uncompared | NoNative
+
+
+@dataclass(frozen=True)
 class GameSpec:
     """One game's harness configuration. The defaults fit most games; the
     rationale for any override belongs in the game's own test module."""
 
     short_name: str
     filename: str
+
+    # What judges this game from outside our own derivation. It has no default,
+    # so a proof module that does not choose an arm fails the type checker.
+    outside_judge: OutsideJudge
 
     # The zone family hiding each player's cards — what the swap tests
     # perturb. Most games hide a `hand`.

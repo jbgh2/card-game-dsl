@@ -5,8 +5,12 @@ Conformance: `conformance_steps` is unset, so this game plays the full
 whole-sim budget (`harness.py`, `conformance_steps`).
 """
 
-from .harness import GameSpec, ReadinessProofs
+from .harness import Compared, GameSpec, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
-    spec = GameSpec("cardlang_oh_hell", "oh-hell.cardlang")
+    spec = GameSpec(
+        "cardlang_oh_hell",
+        "oh-hell.cardlang",
+        outside_judge=Compared("oh_hell", "tests/test_differential_oh_hell.py"),
+    )

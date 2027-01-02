@@ -57,13 +57,19 @@ import pytest
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, _advance, manifest
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs, _advance, manifest
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_five_card_stud",
         "five-card-stud.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "universal_poker deals hole and board cards only, so no card lies "
+                "face up before one seat"
+            ),
+        ),
         hidden_zone="hole",
         depth=11,
         swap_axis="any",

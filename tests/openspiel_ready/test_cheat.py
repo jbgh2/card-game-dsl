@@ -82,6 +82,7 @@ from .harness import (
     SWAP_SEEDS,
     GAMES_DIR,
     GameSpec,
+    NoNative,
     ReadinessProofs,
     action_strings,
     compare_blind_picks,
@@ -106,6 +107,9 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_cheat",
         "cheat.cardlang",
+        outside_judge=NoNative(
+            reason="the registry's one claim-and-challenge game is liars_dice, played with dice",
+        ),
         hidden_zone="hand",
         depth=13,
         swap_axis="any",

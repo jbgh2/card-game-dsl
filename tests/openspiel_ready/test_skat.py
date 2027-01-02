@@ -10,13 +10,23 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, ChoseEvent, MovementEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, ReadinessProofs, Uncompared
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_skat",
         "skat.cardlang",
+        outside_judge=Uncompared(
+            native="skat",
+            difference=(
+                "the native game replaces the auction with one turn each to name a "
+                "contract or pass, the first to name one playing it; it has no hand "
+                "game and no announcement, and plays one deal where ours plays "
+                "thirty-six"
+            ),
+            issue="issue #TODO-skat",
+        ),
         # The swap pauses on the first decider: the deck is empty once the
         # ten-card hands and the skat are dealt, so the single-opponent
         # branch has no stock to swap against, and only a pause whose seat

@@ -28,13 +28,19 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, run
 from cardlang.runtime.observe import ChoseEvent, MovementEvent, ObservationEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_president",
         "president.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry's one climbing game is dou_dizhu, three-handed with a "
+                "landlord and other combinations"
+            ),
+        ),
         swap_axis="rank",
     )
 

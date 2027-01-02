@@ -16,13 +16,19 @@ from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, MovementEvent
 from cardlang.runtime.values import Card
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_schnapsen",
         "schnapsen.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry has no marriage game: none with a talon drawn from "
+                "between tricks"
+            ),
+        ),
         depth=6,
         stock_zone="talon",
         adapter_terminal_steps=250,  # greedy line 64-188 steps over the manifest
