@@ -23,8 +23,9 @@ native game asks for them, beside the seed that deals the same cards in ours.
 
 Contract:
 - Assumes: every `Deal` a caller hands over is true of our game: its seed
-  deals, on every line, the cards its native chance outcomes name. Our game
-  has one chance node, its root, whose outcome is the seed. `to_native` maps
+  deals, on every line, the cards its native chance outcomes name, those
+  `later` reads off our state among them. Our game has one chance node, its
+  root, whose outcome is the seed. `to_native` maps
   the string our game gives an action to the native id of the same move.
 - Establishes: `walk` returns every paired node's disagreement; an empty
   `Walk.disagreements` says the two games agree, over the deals walked, on
@@ -83,13 +84,22 @@ class Deal:
     gives; the walk clones it and leaves `seed` unread. `follows` names an
     earlier deal whose sampled lines this one replays by action string: two
     deals a seat cannot tell apart, played alike, are where that seat meets
-    nodes the native game gives one string."""
+    nodes the native game gives one string.
+
+    `later` answers a native chance node past `native_chance`: the outcomes
+    our state, which has already drawn them, shows for the nodes from there
+    to the native game's next decision. A game that deals again deals cards
+    that depend on the line, so no tuple fixed at the root names them.
+    `opening` is the action strings every sampled line of the deal begins
+    with, for a part of the game uniform play does not reach."""
 
     label: str
     seed: int
     native_chance: tuple[int, ...]
     ours: Any = None
     follows: str = ""
+    later: Callable[[Any], Sequence[int]] | None = None
+    opening: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +164,7 @@ def walk(
     out = Walk(seen={q: [] for q in range(seats)})
     walked = 0
     for deal in deals:
+        assert not deal.opening, f"{deal.label} opens a line, and a walk plays every line"
         walked += 1
         _visit(ours, native, to_native, deal, [], [], out)
     assert walked, "no deal was handed over, so the walk compares nothing"
@@ -205,6 +216,8 @@ def _visit(
 
     def follow() -> bool:
         while twin.is_chance_node():
+            if not pending and deal.later is not None:
+                pending.extend(deal.later(state))
             if not pending:
                 differ("native chance past the deal", f"after {len(deal.native_chance)} outcomes")
                 return False
@@ -339,7 +352,12 @@ def sample(
             continue
         for number in range(lines):
             chooser = random.Random(f"{deal.label}/{number}")
-            base = _line(ours, native, to_native, deal, chooser, (), None, told, met, out)
+            base = _line(
+                ours, native, to_native, deal, chooser, deal.opening, None, told, met, out
+            )
+            assert base[: len(deal.opening)] == deal.opening or out.disagreements, (
+                f"{deal.label} opens {deal.opening}, which our game does not offer: {base}"
+            )
             mine.append(base)
             for sibling in range(forks):
                 chooser = random.Random(f"{deal.label}/{number}/{sibling}")
@@ -386,6 +404,8 @@ def _line(
     while True:
         where = f"{deal.label} {'-'.join(names) or 'root'}"
         while twin.is_chance_node():
+            if not pending and deal.later is not None:
+                pending.extend(deal.later(state))
             if not pending:
                 if where not in met:
                     out.disagreements.append(
