@@ -402,6 +402,8 @@ def test_an_opening_begins_every_line_of_its_deal() -> None:
     ours, native = _two_turns("c", forgets=False), _two_turns("n", forgets=False)
     result = _sampled(ours, native, (Deal("d0", 0, (0,), opening=("stop",)),))
     assert {where for _, _, where in result.seen[0]} == {"d0 root", "d0 stop"}
+    forked = _sampled(ours, native, (Deal("d0", 0, (0,), opening=("stop",)),), forks=2)
+    assert {where for _, _, where in forked.seen[0]} == {"d0 root", "d0 stop"}
     with pytest.raises(AssertionError, match="does not offer"):
         _sampled(ours, native, (Deal("d0", 0, (0,), opening=("jump",)),))
     with pytest.raises(AssertionError, match="a walk plays every line"):
