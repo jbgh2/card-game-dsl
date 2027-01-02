@@ -29,13 +29,14 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, run
 from cardlang.runtime.observe import ChoseEvent, MovementEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, Compared, GameSpec, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_gin_rummy",
         "gin-rummy.cardlang",
+        outside_judge=Compared("gin_rummy", "tests/test_differential_gin_rummy.py"),
         depth=9,
         swap_axis="any",
         # A whole match is past the whole-sim budget (harness.py,

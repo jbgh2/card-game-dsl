@@ -53,13 +53,14 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, run
 from cardlang.runtime.observe import AnnounceEvent, MovementEvent, ObservationEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, Compared, GameSpec, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_go_fish",
         "go-fish.cardlang",
+        outside_judge=Compared("go_fish", "tests/test_differential_go_fish.py"),
         hidden_zone="hand",
         depth=6,
         swap_axis="rank",

@@ -14,7 +14,9 @@ Completeness ledger:
              `MODES`, the walk of every line and the walk of sampled lines;
              then each thing a caller of `sample` may say of a pairing
              (`may_end_alone`, `paid`, `recall`, `movers`, `read`, a deal
-             that `follows` another, a deal opened by its own state), each
+             that `follows` another, a deal opened by its own state, a deal
+             whose `later` outcomes are read off our state, a deal with an
+             `opening`), each
              on a pair built so that saying it changes the verdict.
 - registry:  `tests/native_partition_oracle.py::Kind`; `CASES` below is keyed
              by it and `test_every_kind_has_a_cell` holds the two equal.
@@ -362,6 +364,53 @@ def test_a_deal_opened_by_its_own_state_is_walked_from_that_state() -> None:
         assert result.disagreements == [] and result.terminals == 2
     unopened = Deal("d1", 0, (1,))
     assert sample(game, _Native("native", native), MAP, (unopened,), 4).disagreements
+
+
+def _deals_again(tag: str) -> tuple[Node, Node]:
+    """A line that deals again at its first action: our state shows the card
+    at once, and the native game asks a chance node for it."""
+    def second(card: int) -> Node:
+        info = (f"{tag}-holds-{card}", f"{tag}h")
+        return {"p": 0, "info": info, "moves": {0: _end(card, -card), 1: _end(0, 0)}}
+
+    def first(after: Node) -> Node:
+        return {"chance": {0: {"p": 0, "info": (tag, f"{tag}h"), "moves": {0: after, 1: after}}}}
+
+    return first(second(5)), first({"chance": {card: second(card) for card in (4, 5)}})
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_later_outcomes_are_read_off_our_state(mode: str) -> None:
+    ours, native = _deals_again("c")[0], _deals_again("n")[1]
+
+    def run(later: Any) -> npo.Walk:
+        deals = (Deal("d0", 0, (0,), later=later),)
+        games = (_Game("ours", ours), _Native("native", native), MAP, deals)
+        return walk(*games) if mode == MODES[0] else sample(*games, 8)
+
+    def held(state: _State) -> list[int]:
+        return [int(state.information_state_string(0).rsplit("-", 1)[1])]
+
+    agreed = run(held)
+    assert agreed.disagreements == [] and agreed.terminals == 4
+    assert {d.kind for d in run(None).disagreements} == {"native chance past the deal"}
+    assert {d.kind for d in run(lambda state: []).disagreements} == {"native chance past the deal"}
+    assert "returns" in {d.kind for d in run(lambda state: [4]).disagreements}
+
+
+def test_an_opening_begins_every_line_of_its_deal() -> None:
+    ours, native = _two_turns("c", forgets=False), _two_turns("n", forgets=False)
+    result = _sampled(ours, native, (Deal("d0", 0, (0,), opening=("stop",)),))
+    assert {where for _, _, where in result.seen[0]} == {"d0 root", "d0 stop"}
+    forked = _sampled(ours, native, (Deal("d0", 0, (0,), opening=("stop",)),), forks=2)
+    assert {where for _, _, where in forked.seen[0]} == {"d0 root", "d0 stop"}
+    with pytest.raises(AssertionError, match="does not offer"):
+        _sampled(ours, native, (Deal("d0", 0, (0,), opening=("jump",)),))
+    with pytest.raises(AssertionError, match="a walk plays every line"):
+        walk(
+            _Game("ours", ours), _Native("native", native), MAP,
+            (Deal("d0", 0, (0,), opening=("stop",)),),
+        )
 
 
 def test_a_sample_of_no_line_is_refused() -> None:

@@ -52,6 +52,7 @@ from .harness import (
     GAMES_DIR,
     GameSpec,
     ReadinessProofs,
+    Uncompared,
     _swap_fn,
     action_strings,
     manifest,
@@ -67,6 +68,17 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_klondike",
         "klondike.cardlang",
+        outside_judge=Uncompared(
+            native="solitaire",
+            difference=(
+                "the native game shows the whole stock from the start and offers "
+                "every third card of it with no draw and no redeal, lets a card come "
+                "back down from a foundation, pays points per move where ours counts "
+                "cards sent home, and stops at a depth limit where ours can be "
+                "abandoned"
+            ),
+            issue="issue #1229",
+        ),
         hidden_zone="tableau_down",
         stock_zone="deck",
         depth=12,

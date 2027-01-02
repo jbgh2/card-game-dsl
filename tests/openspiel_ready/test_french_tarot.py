@@ -19,13 +19,19 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, ChoseEvent, MovementEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, greedy_pick
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs, greedy_pick
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_french_tarot",
         "french-tarot.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "tarok is the Slovenian game: 54 cards, contracts and announcements "
+                "of its own, and no chien or target set by the bouts held"
+            ),
+        ),
         depth=3,
         # The plain `legal[0]` line bids garde at the first ask (`bid_garde`
         # sorts first) and the next seat garde contre, so every hand is

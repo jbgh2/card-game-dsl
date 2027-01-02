@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from .harness import ONE_SEED, SWAP_SEEDS, REGISTERED_GAMES, ReadinessProofs
+from .harness import ONE_SEED, SWAP_SEEDS, REGISTERED_GAMES, GameSpec, ReadinessProofs
 
 # Games whose indistinguishability proof runs at ONE seed, with the reason.
 # Overriding the shared proof replaces its `@parametrize` too, so a per-game
@@ -66,6 +66,12 @@ ONE_SEED_SWAP_PROOFS: dict[str, str] = {
 
 def _module_for(short_name: str) -> str:
     return "test_" + short_name.removeprefix("cardlang_")
+
+
+def _spec(short_name: str) -> GameSpec:
+    mod = importlib.import_module(f".{_module_for(short_name)}", package=__package__)
+    spec: GameSpec = mod.TestReadiness.spec
+    return spec
 
 
 def _seed_values(argvalues: Any) -> tuple[int, ...]:
@@ -135,8 +141,9 @@ def test_no_proof_module_without_a_registered_game() -> None:
     # action-rendering purity pin, the Arrival Record's copy-purity pin
     # (whose game axis derives from the component registry, not one game —
     # issue #256), the swap proof's blind-decision witnesses, which run it
-    # on probe games outside the registry, and the resample grid, whose game
-    # axis is the registry itself.
+    # on probe games outside the registry, the resample grid, whose game axis
+    # is the registry itself, and the Outside Judge pins, whose axes are the
+    # registry and OpenSpiel's own.
     modules = {p.stem for p in here.glob("test_*.py")} - {
         "test_coverage",
         "test_conformance_bounds",
@@ -146,6 +153,7 @@ def test_no_proof_module_without_a_registered_game() -> None:
         "test_arrival_purity",
         "test_blind_decisions",
         "test_ismcts",
+        "test_outside_judges",
     }
     expected = {_module_for(short) for short, _ in REGISTERED_GAMES}
     assert modules == expected, (
@@ -160,12 +168,10 @@ def _games_with_a_provenance_consumer() -> list[tuple[str, str]]:
     `ARRIVAL_RECORD_CALLS` call in the checked AST, or a `PRIMITIVE_READS` row
     declaring `arrival_zones`. Derived rather than listed, because the point of
     the pin below is precisely that this list is not written by hand."""
-    from .harness import GameSpec
-
     return [
         (short, filename)
         for short, filename in REGISTERED_GAMES
-        if GameSpec(short_name=short, filename=filename).all_provenance_zones
+        if _spec(short).all_provenance_zones
     ]
 
 
@@ -191,10 +197,8 @@ def test_the_provenance_proof_is_non_vacuous_where_a_consumer_exists() -> None:
         f"only {len(consumers)} game(s) derive a provenance domain -- the "
         f"derivation is broken, and this pin is vacuous"
     )
-    for short, filename in consumers:
-        from .harness import GameSpec
-
-        zones = GameSpec(short_name=short, filename=filename).all_provenance_zones
+    for short, _ in consumers:
+        zones = _spec(short).all_provenance_zones
         assert zones, f"{short} lost its provenance domain"
 
 
@@ -217,9 +221,7 @@ def test_the_provenance_derivation_reads_the_call_registry() -> None:
     from cardlang.builtins.functions import ARRIVAL_RECORD_CALLS
     from cardlang.runtime.reads import PRIMITIVE_READS
 
-    from .harness import GameSpec
-
-    spec = GameSpec(short_name="cardlang_doppelkopf", filename="doppelkopf.cardlang")
+    spec = _spec("cardlang_doppelkopf")
     assert not [
         r for r in PRIMITIVE_READS if r.game_file == spec.filename and r.arrival_zones
     ], "doppelkopf grew a Primitive arrival row -- this pin no longer isolates the AST half"

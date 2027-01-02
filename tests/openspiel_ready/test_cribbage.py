@@ -24,13 +24,14 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import ChoseEvent, MovementEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, Compared, GameSpec, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_cribbage",
         "cribbage.cardlang",
+        outside_judge=Compared("cribbage", "tests/test_differential_cribbage.py"),
         depth=4,
         stock_swap_skip=1,
         adapter_terminal_steps=210,  # greedy line measured at 156 steps

@@ -101,7 +101,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import ONE_SEED, GAMES_DIR, GameSpec, ReadinessProofs, _advance
+from .harness import ONE_SEED, GAMES_DIR, Compared, GameSpec, ReadinessProofs, _advance
 from .partition import (
     first_divergence,
     projection_for,
@@ -131,6 +131,7 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_breakthrough",
         "breakthrough.cardlang",
+        outside_judge=Compared("breakthrough", "tests/test_differential_breakthrough.py"),
         hidden_zone="captured",  # unused: no zone hides content, both hand-assuming proofs overridden
         depth=DEPTH,
         swap_axis="any",  # no public card/rank observation to preserve

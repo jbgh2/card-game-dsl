@@ -43,13 +43,23 @@ import pytest
 
 from cardlang.openspiel.replay import DecisionNode
 
-from .harness import GameSpec, ReadinessProofs, _advance, manifest
+from .harness import GameSpec, ReadinessProofs, _advance, manifest, Uncompared
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_holdem",
         "holdem.cardlang",
+        outside_judge=Uncompared(
+            native="repeated_poker",
+            difference=(
+                "the native game plays a fixed number of universal_poker hands on "
+                "stacks no limit bet can empty, and caps every street's raises; ours "
+                "plays until one seat holds every chip, so it has all-ins, side pots "
+                "and busted seats, and lifts the cap when a street opens two-handed"
+            ),
+            issue="issue #1231",
+        ),
         hidden_zone="hole",
         depth=11,
         swap_axis="any",

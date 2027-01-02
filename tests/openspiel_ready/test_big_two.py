@@ -12,13 +12,19 @@ hundreds of actions each with a large combo action space, and one full
 to TerminalNode through the replay engine and checks its returns.
 """
 
-from .harness import GameSpec, ReadinessProofs
+from .harness import GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_big_two",
         "big-two.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry's one climbing game is dou_dizhu, three-handed with a "
+                "landlord and other combinations"
+            ),
+        ),
         depth=6,
         conformance_steps=120,
         adapter_terminal_steps=200,  # greedy line measured at 147 steps

@@ -49,7 +49,7 @@ from cardlang.openspiel.replay import DecisionNode, ReplayChooser, load, run
 from cardlang.runtime.driver import play_game
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, action_strings
+from .harness import GAMES_DIR, Compared, GameSpec, ReadinessProofs, action_strings
 
 pyspiel = pytest.importorskip("pyspiel")
 
@@ -61,6 +61,7 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         SHORT_NAME,
         "kuhn-poker.cardlang",
+        outside_judge=Compared("kuhn_poker", "tests/test_differential_kuhn_poker.py"),
         depth=0,
         swap_axis="any",
         adapter_terminal_steps=10,

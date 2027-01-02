@@ -66,7 +66,7 @@ from cardlang.openspiel.infostate import information_state, render_information_s
 from cardlang.openspiel.replay import DecisionNode, RecordedPick, run
 from cardlang.pipeline import check_source
 
-from .harness import SWAP_SEEDS, GameSpec, ReadinessProofs, spread_pairs
+from .harness import SWAP_SEEDS, GameSpec, NoNative, ReadinessProofs, spread_pairs
 from .partition import RECORDS
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "blind_decisions"
@@ -79,6 +79,7 @@ def _prove(fixture: str, depth: int, axis: Axis, seed: int) -> None:
         spec = GameSpec(
             f"witness_{fixture}",
             str(FIXTURES / f"{fixture}.cardlang"),
+            outside_judge=NoNative("a probe, which no game outside this tree plays"),
             depth=depth,
             swap_axis=axis,
         )

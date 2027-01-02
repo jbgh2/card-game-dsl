@@ -85,6 +85,7 @@ from cardlang.openspiel.replay import load
 from .harness import (
     REGISTERED_GAMES,
     GameSpec,
+    NoNative,
     bounded_walk,
     pin_failures,
     verb_status,
@@ -201,6 +202,7 @@ def _probe(steps: int | None, entries: tuple[tuple[str, str], ...]) -> list[str]
         GameSpec(
             "cardlang_probe",
             "hearts.cardlang",
+            outside_judge=NoNative("a probe of the pin, which registers no game"),
             conformance_steps=steps,
             conformance_verbs_unreached=entries,
         ),

@@ -66,7 +66,7 @@ from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, MovementEvent, ObservationEvent
 from cardlang.runtime.values import Card
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 PATH = str(GAMES_DIR / "five-hundred.cardlang")
 
@@ -77,6 +77,12 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_five_hundred",
         "five-hundred.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "euchre is its ancestor and another game: five cards a hand, no "
+                "joker, no kitty and no bidding for a number of tricks"
+            ),
+        ),
         adapter_terminal_steps=400,  # greedy line measured 55 steps
         # provenance zones derive from the checked AST's Arrival-Record calls
         # (`follows_lead` / `highest_by_trick_order` over `trick_pile`)

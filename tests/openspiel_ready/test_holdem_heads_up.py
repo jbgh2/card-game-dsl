@@ -36,13 +36,23 @@ attached. No `conformance_verbs_unreached` follows from that: the complement pin
 is only meaningful with a bound.
 """
 
-from .harness import GameSpec, ReadinessProofs
+from .harness import GameSpec, ReadinessProofs, Uncompared
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_holdem_heads_up",
         "holdem-heads-up.cardlang",
+        outside_judge=Uncompared(
+            native="universal_poker",
+            difference=(
+                "none found in the rules: with limit betting, blinds of 1 and 2, bets "
+                "of 2, 2, 4 and 4 and raise caps of 3, 4, 4 and 4, the native game "
+                "offers the same bets; it spells check and call as one action, and "
+                "bet and raise as another"
+            ),
+            issue="issue #1231",
+        ),
         hidden_zone="hole",
         depth=7,
         swap_axis="any",

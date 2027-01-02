@@ -37,7 +37,16 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, run
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import manifest, SWAP_SEEDS, ONE_SEED, GAMES_DIR, GameSpec, ReadinessProofs, _swap_fn
+from .harness import (
+    manifest,
+    SWAP_SEEDS,
+    ONE_SEED,
+    GAMES_DIR,
+    GameSpec,
+    NoNative,
+    ReadinessProofs,
+    _swap_fn,
+)
 from .partition import first_divergence, projection_for, record, zone_instances
 
 PATH = str(GAMES_DIR / "freecell.cardlang")
@@ -47,6 +56,12 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_freecell",
         "freecell.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry's card solitaire is Klondike, which has a hidden stock "
+                "and no free cells"
+            ),
+        ),
         hidden_zone="cascade",  # unused: both hand-assuming proofs are overridden
         depth=6,  # the greedy line resigns at once; _advance backs off to the deal
         swap_axis="any",

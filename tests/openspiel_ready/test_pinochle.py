@@ -5,13 +5,14 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent, MovementEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs, greedy_pick
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs, greedy_pick
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_pinochle",
         "pinochle.cardlang",
+        outside_judge=NoNative("the registry has no trick game that scores melds"),
         # The plain `legal[0]` line passes the auction (`pass` sorts below
         # `submit_bid`) and plays on rather than conceding (`play_on` sorts
         # below `throw_in`), so no preference is needed to walk a hand.

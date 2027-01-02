@@ -26,11 +26,16 @@ Conformance: `conformance_steps` is unset, so this game plays the full
 whole-sim budget (`harness.py`, `conformance_steps`).
 """
 
-from .harness import GameSpec, ReadinessProofs
+from .harness import Compared, GameSpec, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
-    spec = GameSpec("cardlang_bridge", "bridge.cardlang", depth=3)
+    spec = GameSpec(
+        "cardlang_bridge",
+        "bridge.cardlang",
+        outside_judge=Compared("bridge", "tests/test_differential_bridge.py"),
+        depth=3,
+    )
 
 
 # --- the delegated-trick probe -----------------------------------------------

@@ -21,13 +21,21 @@ import pytest
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_seven_card_stud",
         "seven-card-stud.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "universal_poker deals hole and board cards only, so no card lies "
+                "face up before one seat; OpenSpiel's pokerkit wrapper plays this "
+                "game, in Python over a package this repo does not install, and is "
+                "not in the registry"
+            ),
+        ),
         hidden_zone="hole",
         swap_axis="any",
     )

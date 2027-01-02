@@ -224,7 +224,12 @@ since what each classifies is the game's behavior.
   absent module is a collection error across both of those grids before any
   named assertion runs, and the red does not name the file to write. Copy
   the smallest sibling, `tests/openspiel_ready/test_spades.py`, and replace
-  the short name, the filename, and the measured bounds. This whole package
+  the short name, the filename, the
+  [Outside Judge](glossary/outside-judge.md), and the measured bounds. The
+  Outside Judge is a field with no default, so the type checker refuses a
+  module that does not choose one, and
+  `tests/openspiel_ready/test_outside_judges.py` refuses a game OpenSpiel
+  also plays that says no native game does. This whole package
   is skipped without the `openspiel` extra, so its reds are CI's and a core
   install stays green on a game with no proof module.
 - **The rules source — always.** The rulebook's `**Rules source:** <URL>`

@@ -80,7 +80,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, TerminalNode, run
 from cardlang.runtime.observe import MovementEvent, ObservationEvent
 
-from .harness import ONE_SEED, GAMES_DIR, GameSpec, ReadinessProofs, _advance
+from .harness import ONE_SEED, GAMES_DIR, Compared, GameSpec, ReadinessProofs, _advance
 from .partition import (
     first_divergence,
     projection_for,
@@ -108,6 +108,10 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_nine_mens_morris",
         "nine-mens-morris.cardlang",
+        outside_judge=Compared(
+            native="nine_mens_morris",
+            module="tests/test_differential_nine_mens_morris.py",
+        ),
         hidden_zone="captured",  # unused: no zone hides content, both hand-assuming proofs overridden
         depth=DEPTH,
         swap_axis="any",  # no public card/rank observation to preserve

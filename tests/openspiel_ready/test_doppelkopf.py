@@ -17,7 +17,7 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import AnnounceEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 _ANNOUNCE_NAMES = (
     "announce_re",
@@ -37,6 +37,12 @@ class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_doppelkopf",
         "doppelkopf.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry has no double-pack trick game; skat is the nearest, "
+                "three-handed with a declared soloist"
+            ),
+        ),
         # provenance zones derive from PRIMITIVE_READS.arrival_zones (doko's row)
     )
 

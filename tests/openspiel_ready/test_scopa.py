@@ -15,12 +15,13 @@ the capture piles — so the replayed prefix carries no public observation of an
 un-played card at all.
 """
 
-from .harness import GameSpec, ReadinessProofs
+from .harness import GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_scopa",
         "scopa.cardlang",
+        outside_judge=NoNative("the registry has no fishing game"),
         depth=6,
     )

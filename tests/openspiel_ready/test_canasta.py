@@ -37,13 +37,19 @@ from cardlang.openspiel.infostate import information_state
 from cardlang.openspiel.replay import DecisionNode, load, run
 from cardlang.runtime.observe import MovementEvent
 
-from .harness import GAMES_DIR, GameSpec, ReadinessProofs
+from .harness import GAMES_DIR, GameSpec, NoNative, ReadinessProofs
 
 
 class TestReadiness(ReadinessProofs):
     spec = GameSpec(
         "cardlang_canasta",
         "canasta.cardlang",
+        outside_judge=NoNative(
+            reason=(
+                "the registry's one rummy is gin_rummy, which has no partnerships, "
+                "wild cards or frozen pile"
+            ),
+        ),
         depth=12,
         swap_axis="any",
     )
